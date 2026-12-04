@@ -58,7 +58,8 @@
     "build": "tsdown",
     "check:pkg": "publint && attw --pack . --profile node16",
     "typecheck": "tsc -p tsconfig.core.json && tsc -p tsconfig.json",
-    "test": "vitest run"
+    "test": "vitest run",
+    "bench": "tsdown --log-level warn && node --expose-gc bench/field-creation.mjs"
   },
   "peerDependencies": {
     "react": "^19.0.0",

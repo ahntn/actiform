@@ -1,0 +1,198 @@
+import { assign, setup } from 'xstate';
+
+import { applyUpdater, getRuntime, isLocked } from './field-config';
+import { commitResult, withExternal } from './field-errors';
+import { asyncValidator, runReaction, runSyncValidator, toErrorMessage } from './field-validation';
+import { nextValue, pristine } from './field-values';
+import { KEEP, type FieldContext, type FieldEvent, type FieldSettings } from './types';
+
+type FieldInput = { defaultValue: unknown; settings: FieldSettings };
+
+const base = setup({
+  types: {
+    context: {} as FieldContext,
+    events: {} as FieldEvent,
+    input: {} as FieldInput,
+  },
+  actors: { asyncValidator },
+  guards: {
+    needsAsync: (scope) =>
+      scope.context.settings.hasAsync && scope.context.errors.sync === undefined,
+    validatesOnChange: (scope) => scope.context.settings.modes.change,
+    validatesOnMount: (scope) => scope.context.settings.modes.mount,
+    // A value that already has a result is not checked again just because focus left.
+    hasValidated: (scope) => scope.context.hasValidated,
+    needsCheckOnBlur: (scope) => !scope.context.isValidated && scope.context.settings.modes.blur,
+  },
+  delays: {
+    debounce: (scope) => scope.context.settings.debounceMs,
+  },
+});
+
+// Compares and stores the value once, then raises an event so the state change
+// needs no guard that would call the user's updater a second time.
+const applyValue = (raised: 'internal.edited' | 'internal.check') =>
+  base.enqueueActions((scope) => {
+    const { context, event, self, enqueue } = scope;
+    const runtime = getRuntime(self);
+    if ((event.type !== 'change' && event.type !== 'set') || isLocked(runtime)) {
+      return;
+    }
+    const changes = nextValue(runtime, context, event.value);
+    if (changes) {
+      // A server error describes the old value, so a user edit removes it.
+      const errors =
+        event.type === 'change' ? withExternal(context.errors, undefined) : context.errors;
+      enqueue.assign({ ...changes, errors });
+      enqueue.raise({ type: raised });
+    }
+  });
+
+const applyBlur = base.enqueueActions((scope) => {
+  const { self, enqueue } = scope;
+  if (!isLocked(getRuntime(self))) {
+    enqueue.raise({ type: 'internal.blur' });
+  }
+});
+
+// Not blocked by the lock: reactions are internal and must run while a form submits.
+const applyDependency = base.enqueueActions((scope) => {
+  const { context, event, self, enqueue } = scope;
+  const runtime = getRuntime(self);
+  const result = event.type === 'dependency.changed' ? runReaction(runtime, context.current) : KEEP;
+  const changes = result === KEEP ? undefined : nextValue(runtime, context, result);
+  if (changes) {
+    // The reaction wins over a pending edit.
+    enqueue.assign(changes);
+    enqueue.raise({ type: 'internal.check' });
+    return;
+  }
+  enqueue.raise({ type: 'internal.revalidate' });
+});
+
+export const fieldMachine = base.createMachine({
+  id: 'field',
+  context: (scope) => pristine(scope.input.defaultValue, scope.input.settings),
+  type: 'parallel',
+  states: {
+    touch: {
+      initial: 'untouched',
+      states: {
+        untouched: { on: { 'internal.blur': { target: 'touched' } } },
+        touched: { on: { reset: { target: 'untouched' }, hydrate: { target: 'untouched' } } },
+      },
+    },
+    validity: {
+      initial: 'settled',
+      on: {
+        change: { actions: applyValue('internal.edited') },
+        set: { actions: applyValue('internal.check') },
+        'internal.edited': [
+          { guard: 'validatesOnChange', target: '.waiting' },
+          { target: '.settled' },
+        ],
+        'internal.check': { target: '.checking' },
+        validate: { target: '.checking' },
+        blur: { actions: applyBlur },
+        'dependency.changed': { actions: applyDependency },
+        'dependency.removed': { actions: applyDependency },
+        setError: {
+          actions: base.assign({
+            errors: (scope) =>
+              scope.event.type === 'setError'
+                ? withExternal(scope.context.errors, scope.event.error)
+                : scope.context.errors,
+          }),
+        },
+        clearError: {
+          actions: base.assign({
+            errors: (scope) => withExternal(scope.context.errors, undefined),
+          }),
+        },
+        reset: {
+          target: '.settled',
+          actions: base.assign((scope) =>
+            pristine(scope.context.defaultValue, scope.context.settings),
+          ),
+        },
+        hydrate: {
+          target: '.settled',
+          actions: base.assign((scope) => {
+            const { context, event, self } = scope;
+            // The guard only narrows the type: this runs for hydrate alone.
+            return event.type === 'hydrate'
+              ? pristine(applyUpdater(getRuntime(self), event.value), context.settings)
+              : {};
+          }),
+        },
+      },
+      states: {
+        settled: {
+          on: {
+            'internal.blur': { guard: 'needsCheckOnBlur', target: 'checking' },
+            // Pristine fields stay quiet until they have been validated once.
+            'internal.revalidate': { guard: 'hasValidated', target: 'checking' },
+            mount: { guard: 'validatesOnMount', target: 'checking' },
+          },
+        },
+        waiting: {
+          after: { debounce: { target: 'checking' } },
+          // Blur flushes the debounce whatever the blur mode says.
+          // No revalidate here: the value is still changing, and the debounce will check it.
+          on: { 'internal.blur': { target: 'checking' } },
+        },
+        checking: {
+          initial: 'sync',
+          // Already checking this value. A new value arrives as internal.check instead.
+          on: {
+            validate: {},
+            // A running check used the old dependency values, so start it again.
+            'internal.revalidate': { target: 'checking', reenter: true },
+          },
+          states: {
+            sync: {
+              entry: base.assign({
+                errors: (scope) => ({
+                  external: scope.context.errors.external,
+                  sync: runSyncValidator(getRuntime(scope.self), scope.context),
+                }),
+              }),
+              always: [{ guard: 'needsAsync', target: 'async' }, { target: 'done' }],
+            },
+            async: {
+              invoke: {
+                src: 'asyncValidator',
+                input: (scope) => ({
+                  field: scope.self,
+                  value: scope.context.inFlight,
+                  defaultValue: scope.context.defaultValue,
+                }),
+                onDone: {
+                  target: 'done',
+                  // Plain assign, unlike base.assign, accepts the done and error events here.
+                  actions: assign({
+                    errors: (scope) => ({ ...scope.context.errors, async: scope.event.output }),
+                  }),
+                },
+                onError: {
+                  target: 'done',
+                  actions: assign({
+                    errors: (scope) => ({
+                      ...scope.context.errors,
+                      async: toErrorMessage(scope.event.error),
+                    }),
+                  }),
+                },
+              },
+            },
+            done: { type: 'final' },
+          },
+          onDone: {
+            target: 'settled',
+            actions: assign((scope) => commitResult(scope.context)),
+          },
+        },
+      },
+    },
+  },
+});

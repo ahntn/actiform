@@ -1,4 +1,5 @@
 export { createField, type FieldActor } from './create-field';
+export { KEEP } from './types';
 export type {
   AsyncValidatorContext,
   FieldConfig,

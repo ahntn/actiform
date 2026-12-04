@@ -1,5 +1,11 @@
 import type { FieldContext, FieldErrors } from './types';
 
+export const withExternal = (errors: FieldErrors, external: string | undefined): FieldErrors => ({
+  ...errors,
+  external,
+});
+
+// External errors are left out: they do not stop a valid value from becoming current.
 export const hasValidationError = (errors: FieldErrors): boolean =>
   errors.sync !== undefined || errors.async !== undefined;
 

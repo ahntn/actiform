@@ -3,6 +3,10 @@ export type ValidatorContext<TValue> = {
   dependencies: readonly unknown[];
 };
 
+/** Returned by a dependency reaction to leave the value alone. */
+// Symbol.for, so the ESM and CJS builds loaded side by side agree on it.
+export const KEEP: unique symbol = Symbol.for('actiform.keep');
+
 export type ValidationModes = {
   /** After typing pauses for `debounceMs`. Off by default. */
   change?: boolean;
@@ -24,6 +28,8 @@ export type FieldConfig<TValue> = {
   validateOn?: ValidationModes;
   /** Used by the change mode only. Defaults to 300. */
   debounceMs?: number;
+  /** Runs when a dependency changes. The result is handled like a value set by code. */
+  react?(dependencies: readonly unknown[], current: TValue): TValue | typeof KEEP;
   /** Preprocesses incoming values, such as parsing or trimming. */
   updater?(incoming: unknown): TValue;
   /** Decides whether two values are equal. Defaults to Object.is. */
@@ -40,11 +46,14 @@ export type FieldConfig<TValue> = {
 /** Wiring supplied by whoever owns the field (later, the form). */
 export type FieldOptions = {
   getDependencies?(): readonly unknown[];
+  /** While true the field ignores change, set and blur. A shared flag, so locking is O(1). */
+  isLocked?(): boolean;
 };
 
 export type FieldErrors = {
   sync?: string | undefined;
   async?: string | undefined;
+  external?: string | undefined;
 };
 
 /** When this field validates. Plain data, so guards can read it from context. */
@@ -74,8 +83,14 @@ export type FieldEvent =
   | { type: 'blur' }
   | { type: 'validate' }
   | { type: 'mount' }
+  | { type: 'setError'; error: string }
+  | { type: 'clearError' }
+  | { type: 'dependency.changed' }
+  | { type: 'dependency.removed' }
   | { type: 'reset' }
   | { type: 'hydrate'; value: unknown }
-  // Raised by the machine itself once a new value has been stored.
+  // Raised by the machine itself, after the lock or the user's functions were consulted.
   | { type: 'internal.edited' }
-  | { type: 'internal.check' };
+  | { type: 'internal.check' }
+  | { type: 'internal.blur' }
+  | { type: 'internal.revalidate' };

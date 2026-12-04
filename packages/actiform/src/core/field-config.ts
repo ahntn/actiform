@@ -30,6 +30,8 @@ export const getSettings = (config: FieldConfig<unknown>): FieldSettings => ({
   hasAsync: config.validateAsync !== undefined,
 });
 
+export const isLocked = (runtime: FieldRuntime): boolean => runtime.options.isLocked?.() ?? false;
+
 export const applyUpdater = (runtime: FieldRuntime, incoming: unknown): unknown => {
   const { config } = runtime;
   return config.updater ? config.updater(incoming) : incoming;

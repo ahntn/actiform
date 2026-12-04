@@ -1,10 +1,10 @@
 import { assign, setup } from 'xstate';
 
-import { applyUpdater, getRuntime } from './field-config';
-import { commitResult } from './field-errors';
-import { asyncValidator, runSyncValidator, toErrorMessage } from './field-validation';
+import { applyUpdater, getRuntime, isLocked } from './field-config';
+import { commitResult, withExternal } from './field-errors';
+import { asyncValidator, runReaction, runSyncValidator, toErrorMessage } from './field-validation';
 import { nextValue, pristine } from './field-values';
-import type { FieldContext, FieldEvent, FieldSettings } from './types';
+import { KEEP, type FieldContext, type FieldEvent, type FieldSettings } from './types';
 
 type FieldInput = { defaultValue: unknown; settings: FieldSettings };
 
@@ -21,6 +21,7 @@ const base = setup({
     validatesOnChange: (scope) => scope.context.settings.modes.change,
     validatesOnMount: (scope) => scope.context.settings.modes.mount,
     // A value that already has a result is not checked again just because focus left.
+    hasValidated: (scope) => scope.context.hasValidated,
     needsCheckOnBlur: (scope) => !scope.context.isValidated && scope.context.settings.modes.blur,
   },
   delays: {
@@ -33,15 +34,41 @@ const base = setup({
 const applyValue = (raised: 'internal.edited' | 'internal.check') =>
   base.enqueueActions((scope) => {
     const { context, event, self, enqueue } = scope;
-    if (event.type !== 'change' && event.type !== 'set') {
+    const runtime = getRuntime(self);
+    if ((event.type !== 'change' && event.type !== 'set') || isLocked(runtime)) {
       return;
     }
-    const changes = nextValue(getRuntime(self), context, event.value);
+    const changes = nextValue(runtime, context, event.value);
     if (changes) {
-      enqueue.assign(changes);
+      // A server error describes the old value, so a user edit removes it.
+      const errors =
+        event.type === 'change' ? withExternal(context.errors, undefined) : context.errors;
+      enqueue.assign({ ...changes, errors });
       enqueue.raise({ type: raised });
     }
   });
+
+const applyBlur = base.enqueueActions((scope) => {
+  const { self, enqueue } = scope;
+  if (!isLocked(getRuntime(self))) {
+    enqueue.raise({ type: 'internal.blur' });
+  }
+});
+
+// Not blocked by the lock: reactions are internal and must run while a form submits.
+const applyDependency = base.enqueueActions((scope) => {
+  const { context, event, self, enqueue } = scope;
+  const runtime = getRuntime(self);
+  const result = event.type === 'dependency.changed' ? runReaction(runtime, context.current) : KEEP;
+  const changes = result === KEEP ? undefined : nextValue(runtime, context, result);
+  if (changes) {
+    // The reaction wins over a pending edit.
+    enqueue.assign(changes);
+    enqueue.raise({ type: 'internal.check' });
+    return;
+  }
+  enqueue.raise({ type: 'internal.revalidate' });
+});
 
 export const fieldMachine = base.createMachine({
   id: 'field',
@@ -51,7 +78,7 @@ export const fieldMachine = base.createMachine({
     touch: {
       initial: 'untouched',
       states: {
-        untouched: { on: { blur: { target: 'touched' } } },
+        untouched: { on: { 'internal.blur': { target: 'touched' } } },
         touched: { on: { reset: { target: 'untouched' }, hydrate: { target: 'untouched' } } },
       },
     },
@@ -66,6 +93,22 @@ export const fieldMachine = base.createMachine({
         ],
         'internal.check': { target: '.checking' },
         validate: { target: '.checking' },
+        blur: { actions: applyBlur },
+        'dependency.changed': { actions: applyDependency },
+        'dependency.removed': { actions: applyDependency },
+        setError: {
+          actions: base.assign({
+            errors: (scope) =>
+              scope.event.type === 'setError'
+                ? withExternal(scope.context.errors, scope.event.error)
+                : scope.context.errors,
+          }),
+        },
+        clearError: {
+          actions: base.assign({
+            errors: (scope) => withExternal(scope.context.errors, undefined),
+          }),
+        },
         reset: {
           target: '.settled',
           actions: base.assign((scope) =>
@@ -86,23 +129,31 @@ export const fieldMachine = base.createMachine({
       states: {
         settled: {
           on: {
-            blur: { guard: 'needsCheckOnBlur', target: 'checking' },
+            'internal.blur': { guard: 'needsCheckOnBlur', target: 'checking' },
+            // Pristine fields stay quiet until they have been validated once.
+            'internal.revalidate': { guard: 'hasValidated', target: 'checking' },
             mount: { guard: 'validatesOnMount', target: 'checking' },
           },
         },
         waiting: {
           after: { debounce: { target: 'checking' } },
           // Blur flushes the debounce whatever the blur mode says.
-          on: { blur: { target: 'checking' } },
+          // No revalidate here: the value is still changing, and the debounce will check it.
+          on: { 'internal.blur': { target: 'checking' } },
         },
         checking: {
           initial: 'sync',
           // Already checking this value. A new value arrives as internal.check instead.
-          on: { validate: {} },
+          on: {
+            validate: {},
+            // A running check used the old dependency values, so start it again.
+            'internal.revalidate': { target: 'checking', reenter: true },
+          },
           states: {
             sync: {
               entry: base.assign({
                 errors: (scope) => ({
+                  external: scope.context.errors.external,
                   sync: runSyncValidator(getRuntime(scope.self), scope.context),
                 }),
               }),

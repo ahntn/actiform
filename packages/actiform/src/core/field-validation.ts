@@ -1,7 +1,7 @@
 import { fromPromise } from 'xstate';
 
 import { getRuntime, type FieldRuntime } from './field-config';
-import type { FieldContext, ValidatorContext } from './types';
+import { KEEP, type FieldContext, type ValidatorContext } from './types';
 
 export const toErrorMessage = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
@@ -25,6 +25,11 @@ export const runSyncValidator = (
     // A throwing validator must not kill the actor, and must not let the value pass.
     return toErrorMessage(error);
   }
+};
+
+export const runReaction = (runtime: FieldRuntime, current: unknown): unknown => {
+  const { config, options } = runtime;
+  return config.react ? config.react(options.getDependencies?.() ?? [], current) : KEEP;
 };
 
 // Only values and the field's actor ref go in: this input is stored in the snapshot.

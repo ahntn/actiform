@@ -76,7 +76,7 @@ The base field machine is one shared XState definition, with per-field behaviour
 | On change | After the debounce ends |
 | On blur | Immediately, and it flushes any debounce |
 | On mount | Once, when the actor starts |
-| Dependency change | Only if the field has been validated before |
+| Dependency change | Only if the field has been validated before and has no unchecked edit |
 | Submit or `validate` | Always |
 
 **Rules**
@@ -86,7 +86,11 @@ The base field machine is one shared XState definition, with per-field behaviour
 - A new keystroke cancels a running check, and a result for an old value is dropped.
 - Debounce belongs to the on-change mode only.
 - `dirty` compares the in-flight value with the default, using the comparer.
-- Errors are stored by source (sync, async, external). Errors from outside clear when the user edits the field.
+- Errors are stored by source (sync, async, external, and updater, comparer or reaction for a user function that threw). External errors clear when the user edits the field, or when `set` or a reaction changes the value.
+- Sync and async errors from the previous value stay until the next check starts, to avoid flicker.
+- A throwing user function never stops the actor. Its message is stored and current does not move until the function next succeeds. A throwing updater leaves the raw input in-flight; on `hydrate` it leaves all three values unchanged.
+- The updater also runs on `hydrate`, so it must accept its own output. The default value does not pass through it.
+- Snapshots are serialisable, but restoring one is not supported: it would not reconnect the field's config.
 - While the form is validating or submitting, the field ignores `change`, `set` and `blur`. It reads a shared lock flag, so locking is O(1).
 - The initial current value is the default, trusted without validation.
 
@@ -95,7 +99,7 @@ The base field machine is one shared XState definition, with per-field behaviour
 | Function | Job | Default |
 | --- | --- | --- |
 | Updater | Preprocesses incoming values, such as parsing or trimming | Identity |
-| Comparer | Decides whether two values are equal, and skips no-op changes | `Object.is` |
+| Comparer | Decides whether two values are equal, for `dirty` and for skipping revalidation. The new value is still stored. | `Object.is` |
 | Validator | Returns an error for a value. It receives the default and the dependency values, and an abort signal for async. | None |
 | Dependency reaction | Returns the field's new value when a dependency changes, or `KEEP` | None |
 
@@ -115,9 +119,9 @@ A field declares what it depends on, and the form wires the links, because only 
 - **Declared on the dependent:** a field lists absolute paths in `dependsOn`. A field with no reaction function can still depend on others, for cross-field validation such as a confirm-password field.
 - **What triggers it:** a dependency's current value changes, which means a validated change. Dependents never see unvalidated values.
 - **Reaction:** a user function that takes the dependency values and the field's current value, and returns the new value or `KEEP`. The result enters as a code-set value and validates immediately.
-- **Revalidation:** a dependency change revalidates the field by default, but only if the field has been validated before. This keeps pristine fields from showing errors early.
+- **Revalidation:** a dependency change revalidates the field by default, but only if it has been validated before. This keeps pristine fields from showing errors early. An edit that has not been checked yet is left to blur or the debounce.
 - **Wiring by the form:** the form rejects loops when fields are registered, batches several changes in one tick into one reaction run, and removes a field's links when the field is removed.
-- **Removed dependency:** the dependent drops the link, receives `dependency.removed` and revalidates.
+- **Removed dependency:** the dependent drops the link, receives `dependency.removed` and revalidates under the same rule.
 - **Registration:** a dependent starts its dependencies' actors when it registers, so it never reads a missing field. An unknown path is an error in development.
 - **Reading values:** values are read from the dependency actors when needed and never copied into the dependent, so there is no stale copy.
 
@@ -177,7 +181,7 @@ The form root is an object plus a submit lifecycle, and the app decides what hap
 
 | Step | What happens |
 | --- | --- |
-| 1. Flush and validate | Pending in-flight values are committed as if every field had blurred, and every field and object validator runs. The root waits until nothing is checking, including chained dependency updates. |
+| 1. Flush and validate | Pending in-flight values are committed as if every field had blurred, and every field and object validator runs. `validate` does not restart a running check, so the root waits until nothing is checking, including chained dependency updates. |
 | 2. Gate | If anything is invalid, status returns to `idle` and `submit()` resolves `'invalid'`. The form exposes the first invalid path. |
 | 3. Submit | The handler receives the composed current values, which are all validated, plus an abort signal. |
 | 4. Outcome | Success sets status `success`. A thrown error sets status `error` with a form-level error. Field errors returned by the server are mapped by absolute path onto the fields as external errors. |

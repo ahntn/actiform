@@ -1,9 +1,9 @@
 import { assign, setup } from 'xstate';
 
-import { applyUpdater, getRuntime, isLocked } from './field-config';
-import { commitResult, withExternal } from './field-errors';
-import { asyncValidator, runReaction, runSyncValidator, toErrorMessage } from './field-validation';
-import { nextValue, pristine } from './field-values';
+import { getRuntime, isLocked } from './field-config';
+import { commitResult, keptForCheck, toErrorMessage, withExternal } from './field-errors';
+import { asyncValidator, runReaction, runSyncValidator } from './field-validation';
+import { hydrated, nextValue, pristine } from './field-values';
 import { KEEP, type FieldContext, type FieldEvent, type FieldSettings } from './types';
 
 type FieldInput = { defaultValue: unknown; settings: FieldSettings };
@@ -16,12 +16,15 @@ const base = setup({
   },
   actors: { asyncValidator },
   guards: {
-    needsAsync: (scope) =>
-      scope.context.settings.hasAsync && scope.context.errors.sync === undefined,
+    needsAsync: (scope) => {
+      const { settings, errors } = scope.context;
+      return settings.hasAsync && errors.sync === undefined && errors.updater === undefined;
+    },
     validatesOnChange: (scope) => scope.context.settings.modes.change,
     validatesOnMount: (scope) => scope.context.settings.modes.mount,
     // A value that already has a result is not checked again just because focus left.
-    hasValidated: (scope) => scope.context.hasValidated,
+    // Not while an edit awaits its first check: the user may still be typing it.
+    canRevalidate: (scope) => scope.context.hasValidated && scope.context.isValidated,
     needsCheckOnBlur: (scope) => !scope.context.isValidated && scope.context.settings.modes.blur,
   },
   delays: {
@@ -38,13 +41,10 @@ const applyValue = (raised: 'internal.edited' | 'internal.check') =>
     if ((event.type !== 'change' && event.type !== 'set') || isLocked(runtime)) {
       return;
     }
-    const changes = nextValue(runtime, context, event.value);
-    if (changes) {
-      // A server error describes the old value, so a user edit removes it.
-      const errors =
-        event.type === 'change' ? withExternal(context.errors, undefined) : context.errors;
-      enqueue.assign({ ...changes, errors });
-      enqueue.raise({ type: raised });
+    const update = nextValue(runtime, context, event.value);
+    if (update) {
+      enqueue.assign(update.changes);
+      enqueue.raise({ type: update.isEquivalent ? 'internal.equivalent' : raised });
     }
   });
 
@@ -59,11 +59,22 @@ const applyBlur = base.enqueueActions((scope) => {
 const applyDependency = base.enqueueActions((scope) => {
   const { context, event, self, enqueue } = scope;
   const runtime = getRuntime(self);
-  const result = event.type === 'dependency.changed' ? runReaction(runtime, context.current) : KEEP;
-  const changes = result === KEEP ? undefined : nextValue(runtime, context, result);
-  if (changes) {
+  const reaction =
+    event.type === 'dependency.changed' ? runReaction(runtime, context.current) : { result: KEEP };
+  const errors = { ...context.errors, reaction: reaction.error };
+  enqueue.assign({ errors });
+  if (reaction.error !== undefined) {
+    return;
+  }
+  const update =
+    reaction.result === KEEP
+      ? undefined
+      : nextValue(runtime, { ...context, errors }, reaction.result);
+  if (update) {
+    enqueue.assign(update.changes);
+  }
+  if (update && !update.isEquivalent) {
     // The reaction wins over a pending edit.
-    enqueue.assign(changes);
     enqueue.raise({ type: 'internal.check' });
     return;
   }
@@ -120,9 +131,7 @@ export const fieldMachine = base.createMachine({
           actions: base.assign((scope) => {
             const { context, event, self } = scope;
             // The guard only narrows the type: this runs for hydrate alone.
-            return event.type === 'hydrate'
-              ? pristine(applyUpdater(getRuntime(self), event.value), context.settings)
-              : {};
+            return event.type === 'hydrate' ? hydrated(getRuntime(self), context, event.value) : {};
           }),
         },
       },
@@ -131,7 +140,7 @@ export const fieldMachine = base.createMachine({
           on: {
             'internal.blur': { guard: 'needsCheckOnBlur', target: 'checking' },
             // Pristine fields stay quiet until they have been validated once.
-            'internal.revalidate': { guard: 'hasValidated', target: 'checking' },
+            'internal.revalidate': { guard: 'canRevalidate', target: 'checking' },
             mount: { guard: 'validatesOnMount', target: 'checking' },
           },
         },
@@ -139,7 +148,11 @@ export const fieldMachine = base.createMachine({
           after: { debounce: { target: 'checking' } },
           // Blur flushes the debounce whatever the blur mode says.
           // No revalidate here: the value is still changing, and the debounce will check it.
-          on: { 'internal.blur': { target: 'checking' } },
+          on: {
+            'internal.blur': { target: 'checking' },
+            // Still typing, so the pause starts over even though the value is equivalent.
+            'internal.equivalent': { target: 'waiting', reenter: true },
+          },
         },
         checking: {
           initial: 'sync',
@@ -152,10 +165,13 @@ export const fieldMachine = base.createMachine({
           states: {
             sync: {
               entry: base.assign({
-                errors: (scope) => ({
-                  external: scope.context.errors.external,
-                  sync: runSyncValidator(getRuntime(scope.self), scope.context),
-                }),
+                errors: (scope) => {
+                  const kept = keptForCheck(scope.context.errors);
+                  // A value the updater rejected is raw input, which validators do not expect.
+                  return kept.updater === undefined
+                    ? { ...kept, sync: runSyncValidator(getRuntime(scope.self), scope.context) }
+                    : kept;
+                },
               }),
               always: [{ guard: 'needsAsync', target: 'async' }, { target: 'done' }],
             },

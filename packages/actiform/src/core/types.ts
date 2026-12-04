@@ -54,6 +54,10 @@ export type FieldErrors = {
   sync?: string | undefined;
   async?: string | undefined;
   external?: string | undefined;
+  // A user function that threw. While any is set, current does not move.
+  updater?: string | undefined;
+  comparer?: string | undefined;
+  reaction?: string | undefined;
 };
 
 /** When this field validates. Plain data, so guards can read it from context. */
@@ -92,5 +96,6 @@ export type FieldEvent =
   // Raised by the machine itself, after the lock or the user's functions were consulted.
   | { type: 'internal.edited' }
   | { type: 'internal.check' }
+  | { type: 'internal.equivalent' }
   | { type: 'internal.blur' }
   | { type: 'internal.revalidate' };

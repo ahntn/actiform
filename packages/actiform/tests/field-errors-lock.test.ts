@@ -17,9 +17,17 @@ describe('external errors', () => {
     expect(field.getSnapshot().context.errors.external).toBeUndefined();
   });
 
-  it('survive validation and do not block promotion', () => {
+  it('are cleared when code sets a different value', () => {
     const field = withServerError();
     field.send({ type: 'set', value: 'b' });
+    expect(field.getSnapshot().context.errors.external).toBeUndefined();
+  });
+
+  it('survive validation and do not block promotion', () => {
+    const field = createField({ default: 'a', validate: required });
+    field.send({ type: 'change', value: 'b' });
+    field.send({ type: 'setError', error: 'Taken' });
+    field.send({ type: 'validate' });
 
     expect(field.getSnapshot().context.errors.external).toBe('Taken');
     expect(field.getSnapshot().context.current).toBe('b');
@@ -28,6 +36,7 @@ describe('external errors', () => {
   it('can be cleared from code without touching other errors', () => {
     const field = withServerError();
     field.send({ type: 'set', value: '' });
+    field.send({ type: 'setError', error: 'Taken' });
     field.send({ type: 'clearError' });
 
     expect(field.getSnapshot().context.errors).toEqual({ sync: 'Required' });

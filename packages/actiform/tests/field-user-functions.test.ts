@@ -28,13 +28,45 @@ describe('updater', () => {
 describe('comparer', () => {
   const isEqual = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
-  it('skips a change that compares equal', () => {
+  it('stores an equivalent value without validating it again', () => {
     const validate = vi.fn(() => undefined);
     const field = createField({ default: 'a', isEqual, validate });
     field.send({ type: 'set', value: 'A' });
 
-    expect(field.getSnapshot().context.inFlight).toBe('a');
+    expect(field.getSnapshot().context).toMatchObject({ inFlight: 'A', current: 'A' });
+    expect(field.getSnapshot().context.isDirty).toBe(false);
     expect(validate).not.toHaveBeenCalled();
+  });
+
+  it('does not move current over a value that failed', () => {
+    const validate = (value: string) => (value.toLowerCase() === 'b' ? 'No' : undefined);
+    const field = createField({ default: 'a', isEqual, validate });
+    field.send({ type: 'set', value: 'b' });
+    field.send({ type: 'change', value: 'B' });
+
+    expect(field.getSnapshot().context).toMatchObject({ inFlight: 'B', current: 'a' });
+    expect(field.getSnapshot().context.errors.sync).toBe('No');
+  });
+
+  it('restarts the debounce on an equivalent keystroke', () => {
+    vi.useFakeTimers();
+    const validate = vi.fn(() => undefined);
+    const field = createField({
+      default: '',
+      isEqual,
+      validate,
+      validateOn: { change: true },
+      debounceMs: 100,
+    });
+    field.send({ type: 'change', value: 'a' });
+    vi.advanceTimersByTime(60);
+    field.send({ type: 'change', value: 'A' });
+    vi.advanceTimersByTime(60);
+    expect(validate).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(40);
+
+    expect(field.getSnapshot().context.current).toBe('A');
+    vi.useRealTimers();
   });
 
   it('decides dirty', () => {

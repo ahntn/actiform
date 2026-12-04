@@ -92,5 +92,6 @@ export type FieldEvent =
   // Raised by the machine itself, after the lock or the user's functions were consulted.
   | { type: 'internal.edited' }
   | { type: 'internal.check' }
+  | { type: 'internal.equivalent' }
   | { type: 'internal.blur' }
   | { type: 'internal.revalidate' };

@@ -1,20 +1,39 @@
 import { applyUpdater, isSameValue, type FieldRuntime } from './field-config';
+import { withExternal } from './field-errors';
 import type { FieldContext, FieldSettings } from './types';
 
-/** Returns the context changes for a new incoming value, or undefined for a no-op. */
+export type ValueUpdate = {
+  changes: Partial<FieldContext>;
+  /** The comparer calls it the same value, so no new validation is needed. */
+  isEquivalent: boolean;
+};
+
+/** Returns what a new incoming value changes, or undefined when it is identical. */
 export const nextValue = (
   runtime: FieldRuntime,
   context: FieldContext,
   incoming: unknown,
-): Partial<FieldContext> | undefined => {
+): ValueUpdate | undefined => {
+  const { inFlight, current, defaultValue, errors } = context;
   const value = applyUpdater(runtime, incoming);
-  if (isSameValue(runtime, context.inFlight, value)) {
+  if (Object.is(value, inFlight)) {
     return undefined;
   }
+  const isDirty = !isSameValue(runtime, value, defaultValue);
+  if (isSameValue(runtime, inFlight, value)) {
+    // Current follows only if it was this value, never over a value that failed.
+    const next = Object.is(current, inFlight) ? value : current;
+    return { changes: { inFlight: value, current: next, isDirty }, isEquivalent: true };
+  }
   return {
-    inFlight: value,
-    isDirty: !isSameValue(runtime, value, context.defaultValue),
-    isValidated: false,
+    // A server error describes the old value.
+    changes: {
+      inFlight: value,
+      isDirty,
+      isValidated: false,
+      errors: withExternal(errors, undefined),
+    },
+    isEquivalent: false,
   };
 };
 

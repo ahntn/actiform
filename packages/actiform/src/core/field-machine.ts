@@ -38,13 +38,10 @@ const applyValue = (raised: 'internal.edited' | 'internal.check') =>
     if ((event.type !== 'change' && event.type !== 'set') || isLocked(runtime)) {
       return;
     }
-    const changes = nextValue(runtime, context, event.value);
-    if (changes) {
-      // A server error describes the old value, so a user edit removes it.
-      const errors =
-        event.type === 'change' ? withExternal(context.errors, undefined) : context.errors;
-      enqueue.assign({ ...changes, errors });
-      enqueue.raise({ type: raised });
+    const update = nextValue(runtime, context, event.value);
+    if (update) {
+      enqueue.assign(update.changes);
+      enqueue.raise({ type: update.isEquivalent ? 'internal.equivalent' : raised });
     }
   });
 
@@ -60,10 +57,12 @@ const applyDependency = base.enqueueActions((scope) => {
   const { context, event, self, enqueue } = scope;
   const runtime = getRuntime(self);
   const result = event.type === 'dependency.changed' ? runReaction(runtime, context.current) : KEEP;
-  const changes = result === KEEP ? undefined : nextValue(runtime, context, result);
-  if (changes) {
+  const update = result === KEEP ? undefined : nextValue(runtime, context, result);
+  if (update) {
+    enqueue.assign(update.changes);
+  }
+  if (update && !update.isEquivalent) {
     // The reaction wins over a pending edit.
-    enqueue.assign(changes);
     enqueue.raise({ type: 'internal.check' });
     return;
   }
@@ -139,7 +138,11 @@ export const fieldMachine = base.createMachine({
           after: { debounce: { target: 'checking' } },
           // Blur flushes the debounce whatever the blur mode says.
           // No revalidate here: the value is still changing, and the debounce will check it.
-          on: { 'internal.blur': { target: 'checking' } },
+          on: {
+            'internal.blur': { target: 'checking' },
+            // Still typing, so the pause starts over even though the value is equivalent.
+            'internal.equivalent': { target: 'waiting', reenter: true },
+          },
         },
         checking: {
           initial: 'sync',

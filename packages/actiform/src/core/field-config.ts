@@ -27,6 +27,7 @@ export const getRuntime = (actor: object): FieldRuntime => {
 export const getSettings = (config: FieldConfig<unknown>): FieldSettings => ({
   modes: { ...DEFAULT_MODES, ...config.validateOn },
   debounceMs: config.debounceMs ?? DEFAULT_DEBOUNCE_MS,
+  hasAsync: config.validateAsync !== undefined,
 });
 
 export const applyUpdater = (runtime: FieldRuntime, incoming: unknown): unknown => {

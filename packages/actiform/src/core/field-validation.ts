@@ -1,4 +1,6 @@
-import type { FieldRuntime } from './field-config';
+import { fromPromise } from 'xstate';
+
+import { getRuntime, type FieldRuntime } from './field-config';
 import type { FieldContext, ValidatorContext } from './types';
 
 export const toErrorMessage = (error: unknown): string =>
@@ -24,3 +26,15 @@ export const runSyncValidator = (
     return toErrorMessage(error);
   }
 };
+
+// Only values and the field's actor ref go in: this input is stored in the snapshot.
+type AsyncInput = { field: object; value: unknown; defaultValue: unknown };
+
+// XState aborts the signal and ignores the result once this actor is stopped, which
+// is what cancels a check when the value changes.
+export const asyncValidator = fromPromise<string | undefined, AsyncInput>(async (scope) => {
+  const { input, signal } = scope;
+  const runtime = getRuntime(input.field);
+  const context = getValidatorContext(runtime, input.defaultValue);
+  return runtime.config.validateAsync?.(input.value, { ...context, signal });
+});

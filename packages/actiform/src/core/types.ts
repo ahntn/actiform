@@ -12,6 +12,11 @@ export type ValidationModes = {
   mount?: boolean;
 };
 
+export type AsyncValidatorContext<TValue> = ValidatorContext<TValue> & {
+  /** Aborted when the value being checked is replaced. */
+  signal: AbortSignal;
+};
+
 // Functions are written with method syntax on purpose: it lets a FieldConfig<number>
 // be stored as a FieldConfig<unknown> by the one shared machine without a cast.
 export type FieldConfig<TValue> = {
@@ -25,6 +30,11 @@ export type FieldConfig<TValue> = {
   isEqual?(a: TValue, b: TValue): boolean;
   /** Returns an error message, or undefined when the value is fine. */
   validate?(value: TValue, context: ValidatorContext<TValue>): string | undefined;
+  /** Runs after the sync validator passes. A rejection counts as a failure. */
+  validateAsync?(
+    value: TValue,
+    context: AsyncValidatorContext<TValue>,
+  ): Promise<string | undefined>;
 };
 
 /** Wiring supplied by whoever owns the field (later, the form). */
@@ -34,12 +44,14 @@ export type FieldOptions = {
 
 export type FieldErrors = {
   sync?: string | undefined;
+  async?: string | undefined;
 };
 
 /** When this field validates. Plain data, so guards can read it from context. */
 export type FieldSettings = {
   modes: Required<ValidationModes>;
   debounceMs: number;
+  hasAsync: boolean;
 };
 
 /** Snapshot data. Values and flags only, never functions, so it stays serialisable. */

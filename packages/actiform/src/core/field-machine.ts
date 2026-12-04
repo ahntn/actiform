@@ -1,8 +1,8 @@
-import { setup } from 'xstate';
+import { assign, setup } from 'xstate';
 
 import { applyUpdater, getRuntime } from './field-config';
 import { commitResult } from './field-errors';
-import { runSyncValidator } from './field-validation';
+import { asyncValidator, runSyncValidator, toErrorMessage } from './field-validation';
 import { nextValue, pristine } from './field-values';
 import type { FieldContext, FieldEvent, FieldSettings } from './types';
 
@@ -14,7 +14,10 @@ const base = setup({
     events: {} as FieldEvent,
     input: {} as FieldInput,
   },
+  actors: { asyncValidator },
   guards: {
+    needsAsync: (scope) =>
+      scope.context.settings.hasAsync && scope.context.errors.sync === undefined,
     validatesOnChange: (scope) => scope.context.settings.modes.change,
     validatesOnMount: (scope) => scope.context.settings.modes.mount,
     // A value that already has a result is not checked again just because focus left.
@@ -93,14 +96,49 @@ export const fieldMachine = base.createMachine({
           on: { blur: { target: 'checking' } },
         },
         checking: {
-          entry: base.assign({
-            errors: (scope) => ({
-              sync: runSyncValidator(getRuntime(scope.self), scope.context),
-            }),
-          }),
-          always: {
+          initial: 'sync',
+          // Already checking this value. A new value arrives as internal.check instead.
+          on: { validate: {} },
+          states: {
+            sync: {
+              entry: base.assign({
+                errors: (scope) => ({
+                  sync: runSyncValidator(getRuntime(scope.self), scope.context),
+                }),
+              }),
+              always: [{ guard: 'needsAsync', target: 'async' }, { target: 'done' }],
+            },
+            async: {
+              invoke: {
+                src: 'asyncValidator',
+                input: (scope) => ({
+                  field: scope.self,
+                  value: scope.context.inFlight,
+                  defaultValue: scope.context.defaultValue,
+                }),
+                onDone: {
+                  target: 'done',
+                  // Plain assign, unlike base.assign, accepts the done and error events here.
+                  actions: assign({
+                    errors: (scope) => ({ ...scope.context.errors, async: scope.event.output }),
+                  }),
+                },
+                onError: {
+                  target: 'done',
+                  actions: assign({
+                    errors: (scope) => ({
+                      ...scope.context.errors,
+                      async: toErrorMessage(scope.event.error),
+                    }),
+                  }),
+                },
+              },
+            },
+            done: { type: 'final' },
+          },
+          onDone: {
             target: 'settled',
-            actions: base.assign((scope) => commitResult(scope.context)),
+            actions: assign((scope) => commitResult(scope.context)),
           },
         },
       },

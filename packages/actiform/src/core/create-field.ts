@@ -1,0 +1,18 @@
+import { createActor, type Actor } from 'xstate';
+
+import { registerField } from './field-config';
+import { fieldMachine } from './field-machine';
+import type { FieldConfig, FieldOptions } from './types';
+
+export type FieldActor = Actor<typeof fieldMachine>;
+
+export const createField = <TValue>(
+  config: FieldConfig<TValue>,
+  options: FieldOptions = {},
+): FieldActor => {
+  const actor = createActor(fieldMachine, { input: { defaultValue: config.default } });
+  // Registered before start so that every action can already find the functions.
+  registerField(actor, { config, options });
+  actor.start();
+  return actor;
+};

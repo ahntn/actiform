@@ -5,5 +5,7 @@ export type {
   FieldErrors,
   FieldEvent,
   FieldOptions,
+  FieldSettings,
+  ValidationModes,
   ValidatorContext,
 } from './types';

@@ -1,4 +1,7 @@
-import type { FieldConfig, FieldOptions } from './types';
+import type { FieldConfig, FieldOptions, FieldSettings, ValidationModes } from './types';
+
+const DEFAULT_DEBOUNCE_MS = 300;
+const DEFAULT_MODES: Required<ValidationModes> = { change: false, blur: true, mount: false };
 
 export type FieldRuntime = {
   config: FieldConfig<unknown>;
@@ -20,6 +23,11 @@ export const getRuntime = (actor: object): FieldRuntime => {
   }
   return runtime;
 };
+
+export const getSettings = (config: FieldConfig<unknown>): FieldSettings => ({
+  modes: { ...DEFAULT_MODES, ...config.validateOn },
+  debounceMs: config.debounceMs ?? DEFAULT_DEBOUNCE_MS,
+});
 
 export const applyUpdater = (runtime: FieldRuntime, incoming: unknown): unknown => {
   const { config } = runtime;

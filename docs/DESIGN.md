@@ -1,0 +1,259 @@
+# Form engine design spec (draft 1)
+
+Dec 3, 2026 · @Anh
+
+A headless form engine where every field is its own XState actor, built so that typing in one field of a large nested form costs the same as in a small one.
+
+## Purpose and scope
+
+This library targets large, dynamic React forms, where common form libraries either re-render too much or lose field state when components remount. Each field's state lives in its own actor outside React, and a component subscribes only to the field it shows.
+
+It is a portfolio project under the MIT licence. The README will say so plainly and will make no claims of users or production use. Any performance number will come from a benchmark in this repo, reported with the machine used. The package is named `actiform`.
+
+**In version 1**
+
+- Field, object and array machines, nested to any depth
+- Declared dependencies between fields
+- A form root with a submit lifecycle
+- React bindings
+- An optional Zod validator adapter as a sub-export (proposed, not yet discussed)
+
+**Out of scope**
+
+- Multi-step flows (deferred, and the design leaves room for them)
+- An MCP server (deferred; state stays serialisable so a description can be added later)
+- Loading form definitions from a server (the app's job)
+- Showing or hiding fields (a rendering matter)
+- A visual form builder and any UI component library
+
+## Model
+
+A form is a tree of actors: every node is a field, an object or an array, and the definition decides which.
+
+| Kind | Holds | Value |
+| --- | --- | --- |
+| Field | One value, such as a string, number or boolean, or an object treated as a single unit | Its own |
+| Object | Named children of any kind | Built on demand from its children |
+| Array | Rows of one repeated template, each with a uid | Built on demand from its rows |
+
+The form root is an object with a submit lifecycle added.
+
+**Three values per field**
+
+| Value | Meaning |
+| --- | --- |
+| Default | The baseline that `dirty` and `reset` compare against. `hydrate` replaces it. |
+| In-flight | What the user typed. The input shows this value. Nothing is validated while it is changing. |
+| Current | The last value that passed validation. Dependents, parents and submit read this. |
+
+**Rules that hold everywhere**
+
+- Paths are absolute and dotted, such as `items.2.qty`. An index is resolved to an actor when you call or link, and links are then held by actor, so reordering rows never breaks them.
+- The form lives outside component lifecycles. A field counts for as long as its actor exists, and only an explicit remove deletes it.
+- Objects and arrays hold counters (invalid, checking, dirty, touched, pending), not copies of child values, so a keystroke costs the parent O(1).
+
+## Field machine
+
+The base field machine is one shared XState definition, with per-field behaviour supplied by config. It has two parallel regions: `touch` (untouched, touched) and `validity` (settled, waiting, checking).
+
+**Events**
+
+| Event | Meaning |
+| --- | --- |
+| `change` | User input. Updates the in-flight value. |
+| `set` | Code sets a value. It validates immediately, with no debounce. |
+| `blur` | Marks the field touched and may trigger validation. |
+| `validate` | Forces validation. Submit uses it. |
+| `reset` / `hydrate` | Restore the default, or replace default and current together. Neither validates. |
+| `setError` / `clearError` | Errors from outside, such as a server response. |
+| `dependency.changed` / `dependency.removed` | Sent by the form when a declared dependency changes or disappears. |
+| `mount` | Sent once, when the actor first starts. |
+
+**When validation runs**
+
+| Trigger | Behaviour |
+| --- | --- |
+| On change | After the debounce ends |
+| On blur | Immediately, and it flushes any debounce |
+| On mount | Once, when the actor starts |
+| Dependency change | Only if the field has been validated before |
+| Submit or `validate` | Always |
+
+**Rules**
+
+- Validation only ever looks at the in-flight value, and never while it is still changing.
+- If it passes the sync and then the async validators, the in-flight value becomes current. If it fails, current keeps its last good value and the error belongs to the in-flight one.
+- A new keystroke cancels a running check, and a result for an old value is dropped.
+- Debounce belongs to the on-change mode only.
+- `dirty` compares the in-flight value with the default, using the comparer.
+- Errors are stored by source (sync, async, external). Errors from outside clear when the user edits the field.
+- While the form is validating or submitting, the field ignores `change`, `set` and `blur`. It reads a shared lock flag, so locking is O(1).
+- The initial current value is the default, trusted without validation.
+
+**Functions the user provides**
+
+| Function | Job | Default |
+| --- | --- | --- |
+| Updater | Preprocesses incoming values, such as parsing or trimming | Identity |
+| Comparer | Decides whether two values are equal, and skips no-op changes | `Object.is` |
+| Validator | Returns an error for a value. It receives the default and the dependency values, and an abort signal for async. | None |
+| Dependency reaction | Returns the field's new value when a dependency changes, or `KEEP` | None |
+
+These live in the field's config, not in its state, so snapshots stay serialisable and one machine definition serves every field.
+
+## Dependencies
+
+A field declares what it depends on, and the form wires the links, because only the form sees the whole graph.
+
+- **Declared on the dependent:** a field lists absolute paths in `dependsOn`. A field with no reaction function can still depend on others, for cross-field validation such as a confirm-password field.
+- **What triggers it:** a dependency's current value changes, which means a validated change. Dependents never see unvalidated values.
+- **Reaction:** a user function that takes the dependency values and the field's current value, and returns the new value or `KEEP`. The result enters as a code-set value and validates immediately.
+- **Revalidation:** a dependency change revalidates the field by default, but only if the field has been validated before. This keeps pristine fields from showing errors early.
+- **Wiring by the form:** the form rejects loops when fields are registered, batches several changes in one tick into one reaction run, and removes a field's links when the field is removed.
+- **Removed dependency:** the dependent drops the link, receives `dependency.removed` and revalidates.
+- **Registration:** a dependent starts its dependencies' actors when it registers, so it never reads a missing field. An unknown path is an error in development.
+- **Reading values:** values are read from the dependency actors when needed and never copied into the dependent, so there is no stale copy.
+
+If a reaction fires while the user has a pending edit in the dependent, the reaction wins and cancels the edit.
+
+## Object, array and definition
+
+Objects and arrays are aggregates: they own children, summarise them with counters, and compute their value only when it is read.
+
+**Object**
+
+- Has no in-flight, current or default value of its own. `set`, `hydrate` and `reset` fan out to children by key, and each child applies its own updater and comparer.
+- A child's transition adjusts the parent's counters by one, and propagation stops at the first parent whose flag does not flip.
+- An optional object validator checks the composed value. It waits until no child is checking, collapses several commits in one tick into one run, and aborts an older async run when a newer commit arrives. Its error is stored separately from the children's.
+- `set` or `hydrate` with an unknown key is ignored, unless the `autoSpawn` option is on. It defaults to false.
+
+**Array**
+
+- Every row gets a uid from a counter in the array (`r1`, `r2`, and so on). The uid is the actor's identity and the React key, and it is not part of submitted values.
+- The array holds an ordered list of uids and a map from uid to row actor. Reordering changes only the list, so no row loses state.
+- Operations: `append`, `prepend`, `insert`, `remove`, `move`, `swap` and `replace`. `hydrate` and `replace` swap the whole list, dropping all rows and creating new ones.
+- All rows share one template. If rows differ, model them as an object and let the UI choose what to show.
+- `set` on a row goes to that row's actor and never remounts it.
+
+**Definition**
+
+The definition is required and explicit. Builders pick the machine kind, so nothing is guessed from values. This sketch uses illustrative names:
+
+```ts
+const form = createForm(
+  object({
+    name: field({ default: '', validate: required }),
+    address: object({
+      city: field({ default: '' }),
+      tags: array({ item: field({ default: '' }) }),
+    }),
+    items: array({
+      item: object({
+        qty: field({ default: 1, updater: toNumber }),
+        price: field({ default: 0, updater: toNumber }),
+        total: field({
+          default: 0,
+          dependsOn: ({ path }) => [path('qty'), path('price')],
+          react: ([qty, price]) => qty * price,
+        }),
+      }),
+    }),
+  }),
+)
+```
+
+Inside a row template, `path('qty')` expands to the row's own absolute path, such as `items.2.qty`, when the row is created. Value and path types come from the builders. Because rows share one template, the type's size depends on the template and not on the number of rows.
+
+## Form root
+
+The form root is an object plus a submit lifecycle, and the app decides what happens after a submit succeeds.
+
+| Step | What happens |
+| --- | --- |
+| 1. Flush and validate | Pending in-flight values are committed as if every field had blurred, and every field and object validator runs. The root waits until nothing is checking, including chained dependency updates. |
+| 2. Gate | If anything is invalid, status returns to `idle` and `submit()` resolves `'invalid'`. The form exposes the first invalid path. |
+| 3. Submit | The handler receives the composed current values, which are all validated, plus an abort signal. |
+| 4. Outcome | Success sets status `success`. A thrown error sets status `error` with a form-level error. Field errors returned by the server are mapped by absolute path onto the fields as external errors. |
+
+Statuses are `idle`, `validating`, `submitting`, `success` and `error`.
+
+**Rules**
+
+- The form is locked during `validating` and `submitting`. Fields ignore user changes, code-set values and blur, and read one shared lock flag. Reactions triggered by the flush are internal and are let through.
+- `cancel()` aborts running checks and the handler, unlocks and returns to `idle`. `reset` and `hydrate` also cancel and unlock.
+- A `submit` while validating or submitting is ignored and returns the same promise.
+- A server error path that does not exist becomes a form-level error.
+- After success the library does nothing. The app can keep the values, call `hydrate(saved)` to make saved data the new default, or call `reset`.
+- The first change after success or error returns the status to `idle` (assumed, to confirm).
+- The root keeps a submit attempt count so the UI can show errors only after the first attempt.
+- The root summary gives `isValid`, `isDirty` and `isChecking` from the same counters.
+
+## React bindings
+
+The form lives outside React, so components only look up actors and subscribe to them. Mounting or unmounting a component never creates or destroys state.
+
+- **Getting actors:** a component receives its actor from the layer above, for example `form.child('address')` and then `address.child('city')`. Arrays expose their rows as a list of `{ uid, actor }`, rendered with `key={uid}`. A utility `getField(form, 'items.2.qty')` looks up an actor by absolute path when hierarchy is inconvenient.
+- **No context required:** hooks take an actor as an argument, such as `useField(actor)`. Developers can add their own context.
+- **Subscribing:** a hook subscribes to one actor through `useSyncExternalStore`, with a selector to choose the in-flight value, the current value, the error or any mix. A component re-renders only when its selection changes.
+- **Fields in the definition:** `child()` is get-or-create. It spawns the actor on first access and returns the same one afterwards. Being idempotent, it is safe to call during render, and unmount never tears it down.
+- **Fields that may not exist:** array rows not yet created, a row removed while its component is still on screen, or a path with no field. `getField` returns `undefined`, and the hook returns a binding that says the field is missing. The component re-renders when its parent's structure changes, such as a row being added. Types promise a real field when the path is fixed in the definition.
+- **StrictMode:** the `mount` validation event fires when the actor starts, not when a component mounts, so a double mount does not validate twice.
+- **Form lifetime:** an optional `useForm(definition)` creates the form once and delays destruction so StrictMode does not kill it. It is a convenience, and the default is a form owned by the app.
+
+## Spike evidence
+
+A throwaway spike found that one actor per field keeps the cost of a keystroke flat as the form grows, while a single actor for the whole form does not. It compared four designs with a small test field machine (two parallel regions, a sync validator).
+
+| Design | Create (ms) | Memory (MB) | One keystroke (µs) | Validate all (ms) |
+| --- | --- | --- | --- | --- |
+| A: actor per field | 194 | 39.9 | 5.4 | 62.1 |
+| B: one actor, whole form | 3.2 | 5.6 | 3,513 | 2.7 |
+| C: plain store, no machine | 0.6 | 3.7 | 0.2 | 1.3 |
+| D: machine logic, no actors | 379 | 7.6 | 28.3 | 261 |
+
+The table is for 10,000 fields, no DOM, median of three rounds. For design B, one keystroke cost 18 µs at 100 fields, 518 µs at 1,000 and 3.5 ms at 10,000.
+
+In React with jsdom at 5,000 fields, every design re-rendered exactly one field per keystroke. The isolation comes from subscribing per field, not from state machines.
+
+| Design | Mount, two runs (ms) | Keystroke including commit, two runs (ms) |
+| --- | --- | --- |
+| A | 293 / 145 | 3.3 / 4.6 |
+| B | 111 / 216 | 5.0 / 5.4 |
+| C | 105 / 106 | 3.0 / 3.2 |
+| D | not run / 102 | not run / 4.6 |
+
+**Decision:** actor per field, created lazily. Design D saves memory but is slower, and it would force us to rebuild async cancellation by hand.
+
+**Conditions:** Intel Xeon at 2.1 GHz, 2 vCPUs, 8 GB RAM, shared cloud machine. Node 22.23.5, XState 5.33.4, React 19.3.1, jsdom. Differences under about 30% between runs are noise. The final benchmark will be rerun on a stated machine with the real field machine, and the README will carry only those numbers.
+
+## Open questions and risks
+
+The riskiest unmeasured assumptions are the real field machine's cost and the compile-time cost of typed paths.
+
+| Item | Status | Next step |
+| --- | --- | --- |
+| Real field machine cost | The spike machine is small, and about 4 KB per field was measured | Re-measure with async validation and debounce |
+| Typed path size | Unmeasured | Test a definition with about 1,000 declared fields |
+| Array operations | Reorder, insert and remove are unbenchmarked | Add to the milestone 4 benchmark |
+| Dependencies at scale | Unbenchmarked | Add a chain of dependents to the benchmark |
+| Zod adapter | Shape not discussed | Propose in milestone 3 |
+| MCP description | Only "state stays serialisable" | Design when the MCP package starts |
+| First change after success resets status | Assumed | Confirm |
+| `vitest-axe` | Version 0.1.0, last published January 2025 | Check it works with Vitest 5 |
+| `tsdown` | Pre-1.0 at 0.23.7 | Pin the exact version |
+| TypeScript | 7.0 has no compiler API until 7.1, and typescript-eslint requires below 6.1 | Pin 6.0.3 |
+
+## Milestones
+
+The build runs in six milestones, and each ends with green tests and a stop for your review.
+
+| # | Milestone | Done when |
+| --- | --- | --- |
+| 1 | Repo setup and the base field machine | MIT licence, pnpm workspace, tsdown, CI, lint, publint and attw run. The field machine passes DOM-free tests for the three values, triggers, cancellation and user functions. |
+| 2 | Object, array, definition and dependencies | Nested forms, row uids, absolute paths, loop detection and latest-wins validation pass tests. A large definition's type cost is measured. |
+| 3 | Form root and Zod adapter | Submit lifecycle, locking, cancel and server error mapping pass tests. |
+| 4 | React bindings and benchmark | Render-count tests pass. A nested benchmark with array rows runs at 1,000 and 5,000 fields, and results are recorded with the machine. |
+| 5 | Storybook | Stories for login, nested and array forms, async validation and a large form, with accessibility checks. Docs styled with Impeccable. |
+| 6 | README and release | README, Changesets, first npm release with provenance, and a deployed Storybook. |
+
+**Planned pins, to verify at setup:** XState 5.33.4, TypeScript 6.0.3, tsdown 0.23.7 (exact), Vitest 5.1.2, Storybook 10.6.9, React 19, Changesets 3.1.0, ESLint 10 with typescript-eslint 8.74. Node 22.18 or later, as tsdown requires.

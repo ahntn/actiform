@@ -1,4 +1,5 @@
 {
+  // No DOM lib and no ambient types: core must run in plain Node and the browser.
   "extends": "../../tsconfig.base.json",
   "compilerOptions": { "lib": ["es2022"] },
   "include": ["src"]

@@ -1,0 +1,6 @@
+{
+  // Everything outside core. env.d.ts is left out because the DOM lib covers it.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": { "lib": ["es2022", "dom"], "skipLibCheck": true },
+  "include": ["src/react", "src/zod", "tests", "*.config.ts"]
+}

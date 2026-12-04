@@ -10,5 +10,5 @@ export default defineConfig({
   dts: true,
   platform: 'neutral',
   fixedExtension: true,
-  tsconfig: 'tsconfig.build.json',
+  tsconfig: 'tsconfig.core.json',
 });

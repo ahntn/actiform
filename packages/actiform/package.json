@@ -56,7 +56,9 @@
   },
   "scripts": {
     "build": "tsdown",
-    "check:pkg": "publint && attw --pack . --profile node16"
+    "check:pkg": "publint && attw --pack . --profile node16",
+    "typecheck": "tsc -p tsconfig.core.json && tsc -p tsconfig.json",
+    "test": "vitest run"
   },
   "peerDependencies": {
     "react": "^19.0.0",

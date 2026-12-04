@@ -1,3 +1,4 @@
+import { toErrorMessage } from './field-errors';
 import type { FieldConfig, FieldOptions, FieldSettings, ValidationModes } from './types';
 
 const DEFAULT_DEBOUNCE_MS = 300;
@@ -32,12 +33,29 @@ export const getSettings = (config: FieldConfig<unknown>): FieldSettings => ({
 
 export const isLocked = (runtime: FieldRuntime): boolean => runtime.options.isLocked?.() ?? false;
 
-export const applyUpdater = (runtime: FieldRuntime, incoming: unknown): unknown => {
+// A user function that throws must not kill the actor, so both helpers report it.
+export const applyUpdater = (
+  runtime: FieldRuntime,
+  incoming: unknown,
+): { value: unknown; error?: string } => {
   const { config } = runtime;
-  return config.updater ? config.updater(incoming) : incoming;
+  try {
+    return { value: config.updater ? config.updater(incoming) : incoming };
+  } catch (error) {
+    // The raw input is kept, so the input still shows what was typed.
+    return { value: incoming, error: toErrorMessage(error) };
+  }
 };
 
-export const isSameValue = (runtime: FieldRuntime, a: unknown, b: unknown): boolean => {
+export const compareValues = (
+  runtime: FieldRuntime,
+  a: unknown,
+  b: unknown,
+): { isSame: boolean; error?: string } => {
   const { config } = runtime;
-  return config.isEqual ? config.isEqual(a, b) : Object.is(a, b);
+  try {
+    return { isSame: config.isEqual ? config.isEqual(a, b) : Object.is(a, b) };
+  } catch (error) {
+    return { isSame: false, error: toErrorMessage(error) };
+  }
 };

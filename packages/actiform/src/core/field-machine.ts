@@ -1,9 +1,9 @@
 import { assign, setup } from 'xstate';
 
-import { applyUpdater, getRuntime, isLocked } from './field-config';
-import { commitResult, withExternal } from './field-errors';
-import { asyncValidator, runReaction, runSyncValidator, toErrorMessage } from './field-validation';
-import { nextValue, pristine } from './field-values';
+import { getRuntime, isLocked } from './field-config';
+import { commitResult, keptForCheck, toErrorMessage, withExternal } from './field-errors';
+import { asyncValidator, runReaction, runSyncValidator } from './field-validation';
+import { hydrated, nextValue, pristine } from './field-values';
 import { KEEP, type FieldContext, type FieldEvent, type FieldSettings } from './types';
 
 type FieldInput = { defaultValue: unknown; settings: FieldSettings };
@@ -16,8 +16,10 @@ const base = setup({
   },
   actors: { asyncValidator },
   guards: {
-    needsAsync: (scope) =>
-      scope.context.settings.hasAsync && scope.context.errors.sync === undefined,
+    needsAsync: (scope) => {
+      const { settings, errors } = scope.context;
+      return settings.hasAsync && errors.sync === undefined && errors.updater === undefined;
+    },
     validatesOnChange: (scope) => scope.context.settings.modes.change,
     validatesOnMount: (scope) => scope.context.settings.modes.mount,
     // A value that already has a result is not checked again just because focus left.
@@ -56,8 +58,17 @@ const applyBlur = base.enqueueActions((scope) => {
 const applyDependency = base.enqueueActions((scope) => {
   const { context, event, self, enqueue } = scope;
   const runtime = getRuntime(self);
-  const result = event.type === 'dependency.changed' ? runReaction(runtime, context.current) : KEEP;
-  const update = result === KEEP ? undefined : nextValue(runtime, context, result);
+  const reaction =
+    event.type === 'dependency.changed' ? runReaction(runtime, context.current) : { result: KEEP };
+  const errors = { ...context.errors, reaction: reaction.error };
+  enqueue.assign({ errors });
+  if (reaction.error !== undefined) {
+    return;
+  }
+  const update =
+    reaction.result === KEEP
+      ? undefined
+      : nextValue(runtime, { ...context, errors }, reaction.result);
   if (update) {
     enqueue.assign(update.changes);
   }
@@ -119,9 +130,7 @@ export const fieldMachine = base.createMachine({
           actions: base.assign((scope) => {
             const { context, event, self } = scope;
             // The guard only narrows the type: this runs for hydrate alone.
-            return event.type === 'hydrate'
-              ? pristine(applyUpdater(getRuntime(self), event.value), context.settings)
-              : {};
+            return event.type === 'hydrate' ? hydrated(getRuntime(self), context, event.value) : {};
           }),
         },
       },
@@ -155,10 +164,13 @@ export const fieldMachine = base.createMachine({
           states: {
             sync: {
               entry: base.assign({
-                errors: (scope) => ({
-                  external: scope.context.errors.external,
-                  sync: runSyncValidator(getRuntime(scope.self), scope.context),
-                }),
+                errors: (scope) => {
+                  const kept = keptForCheck(scope.context.errors);
+                  // A value the updater rejected is raw input, which validators do not expect.
+                  return kept.updater === undefined
+                    ? { ...kept, sync: runSyncValidator(getRuntime(scope.self), scope.context) }
+                    : kept;
+                },
               }),
               always: [{ guard: 'needsAsync', target: 'async' }, { target: 'done' }],
             },

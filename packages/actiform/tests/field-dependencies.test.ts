@@ -71,6 +71,18 @@ describe('dependency reaction', () => {
     expect(validate).toHaveBeenCalledTimes(1);
   });
 
+  it('leaves an unchecked edit for blur to validate', () => {
+    const validate = noError();
+    const field = createField({ default: 'a', validate });
+    field.send({ type: 'validate' });
+    field.send({ type: 'change', value: 'typing' });
+    field.send({ type: 'dependency.changed' });
+    expect(validate).toHaveBeenCalledTimes(1);
+
+    field.send({ type: 'blur' });
+    expect(validate).toHaveBeenCalledTimes(2);
+  });
+
   it('restarts a running check', () => {
     const signals: AbortSignal[] = [];
     const field = createField({

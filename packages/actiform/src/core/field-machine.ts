@@ -23,7 +23,8 @@ const base = setup({
     validatesOnChange: (scope) => scope.context.settings.modes.change,
     validatesOnMount: (scope) => scope.context.settings.modes.mount,
     // A value that already has a result is not checked again just because focus left.
-    hasValidated: (scope) => scope.context.hasValidated,
+    // Not while an edit awaits its first check: the user may still be typing it.
+    canRevalidate: (scope) => scope.context.hasValidated && scope.context.isValidated,
     needsCheckOnBlur: (scope) => !scope.context.isValidated && scope.context.settings.modes.blur,
   },
   delays: {
@@ -139,7 +140,7 @@ export const fieldMachine = base.createMachine({
           on: {
             'internal.blur': { guard: 'needsCheckOnBlur', target: 'checking' },
             // Pristine fields stay quiet until they have been validated once.
-            'internal.revalidate': { guard: 'hasValidated', target: 'checking' },
+            'internal.revalidate': { guard: 'canRevalidate', target: 'checking' },
             mount: { guard: 'validatesOnMount', target: 'checking' },
           },
         },

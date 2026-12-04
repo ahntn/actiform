@@ -55,14 +55,17 @@ XState 5.33.4 · TypeScript 6.0.3 · tsdown 0.23.7 (exact, pre-1.0) · Vitest 5.
 
 Multi-step flows, MCP server, server-defined form loading, field visibility (rendering concern), visual builder, UI component library.
 
-## Commands (fill in as milestone 1 lands)
+## Commands
 
 ```
 pnpm install
 pnpm test        # vitest, no DOM for core
-pnpm lint
+pnpm lint        # eslint + prettier --check
+pnpm typecheck
+pnpm format
 pnpm build       # tsdown
-pnpm check:pkg   # publint + attw
+pnpm check:pkg   # publint + attw, run after build
+pnpm bench       # field creation baseline
 ```
 
 ## Commit style

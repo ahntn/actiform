@@ -101,6 +101,13 @@ The base field machine is one shared XState definition, with per-field behaviour
 
 These live in the field's config, not in its state, so snapshots stay serialisable and one machine definition serves every field.
 
+### Implementation notes
+
+- **Config sits in a `WeakMap` keyed by actor.** Functions passed as XState input or context would end up in snapshots. The async validator child receives only values and the field's actor ref.
+- **Mode flags sit in context.** XState guards and delays do not receive the actor, so they cannot read the side table.
+- **Internal events.** `change`, `set`, `blur` and the dependency events first consult the lock or a user function, then raise an `internal.*` event that drives the state change. This calls each user function once.
+- **`src/core/env.d.ts`.** Core compiles without the DOM lib, so the few shared globals are declared by hand.
+
 ## Dependencies
 
 A field declares what it depends on, and the form wires the links, because only the form sees the whole graph.

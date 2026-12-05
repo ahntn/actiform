@@ -1,0 +1,108 @@
+:root {
+  --af-text: #1b1d21;
+  --af-muted: #545b66;
+  --af-surface: #ffffff;
+  --af-border: #737b87;
+  --af-accent: #1f5fbf;
+  --af-error: #a8231c;
+}
+
+.af-form,
+.af-panel {
+  max-width: 34rem;
+  padding: 1rem;
+  color: var(--af-text);
+  background: var(--af-surface);
+  font:
+    1rem/1.5 system-ui,
+    sans-serif;
+}
+
+.af-lock {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.af-section {
+  margin: 0 0 1rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--af-border);
+  border-radius: 6px;
+}
+
+.af-field {
+  margin-bottom: 0.75rem;
+}
+
+.af-field label {
+  display: block;
+  font-weight: 600;
+}
+
+.af-field input {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--af-border);
+  border-radius: 6px;
+  color: inherit;
+  background: var(--af-surface);
+  font: inherit;
+}
+
+.af-field input[aria-invalid='true'] {
+  border: 2px solid var(--af-error);
+}
+
+.af-form :focus-visible,
+.af-panel :focus-visible {
+  outline: 3px solid var(--af-accent);
+  outline-offset: 2px;
+}
+
+.af-hint,
+.af-error {
+  margin: 0.25rem 0 0;
+  font-size: 0.875rem;
+}
+
+.af-hint {
+  color: var(--af-muted);
+}
+
+.af-error {
+  color: var(--af-error);
+}
+
+.af-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.af-form button,
+.af-panel button {
+  padding: 0.4rem 0.9rem;
+  border: 1px solid var(--af-accent);
+  border-radius: 6px;
+  color: var(--af-accent);
+  background: var(--af-surface);
+  font: inherit;
+  cursor: pointer;
+}
+
+.af-form button[type='submit'] {
+  color: #ffffff;
+  background: var(--af-accent);
+}
+
+.af-form button[aria-disabled='true'] {
+  border-style: dashed;
+  cursor: default;
+}
+
+.af-status {
+  min-height: 1.5rem;
+}

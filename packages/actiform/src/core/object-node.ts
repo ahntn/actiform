@@ -6,6 +6,7 @@ import {
 } from './aggregate-node';
 import type { AnyDef, ObjectDef } from './definition-types';
 import { composeDefault, isRecord, seedFor } from './defaults';
+import { hasReaction } from './has-reaction';
 import {
   announceRestore,
   attachOrDiscard,
@@ -140,6 +141,13 @@ export const createObjectNode = (
     getFlags: () => getAggregateFlags(actor, false),
     send,
     child,
+    attach: () => {
+      for (const [key, childDef] of shape) {
+        if (hasReaction(childDef)) {
+          child(key);
+        }
+      }
+    },
     lookup: (segment) => (shape.has(segment) ? child(segment) : undefined),
     createdChildren: () =>
       [...shape.keys()].flatMap((key): [string, InternalNode][] => {

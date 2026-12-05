@@ -142,7 +142,8 @@ Objects and arrays are aggregates: they own children, summarise them with counte
 **Nodes, creation and ownership**
 
 - Every field, object and array is reached through a node: a small handle around one XState actor, with `send`, `getValue`, `getSnapshot`, `getFlags` and `subscribe`. `createForm` returns the root object's node, which also has `destroy`.
-- Actors are created on first access. A node that does not exist yet contributes its definition default, or the value hydrated into its parent, to composed values. Reading such a value runs the field's updater on hydrated data, and an updater that throws shows no error until the field is created.
+- Actors are created on first access, except a field with a reaction. A node that does not exist yet contributes its definition default, or the value hydrated into its parent, to composed values. Reading such a value runs the field's updater on hydrated data, and an updater that throws shows no error until the field is created.
+- A field with `react` and `dependsOn` is created with the form, or with its row, together with the objects and arrays above it. Created later, it would have missed changes and submit would send a stale value. So its mount validation runs then too, and a loop between reactions is reported by `createForm` or the row operation. Creation still runs no reaction.
 - `validate` creates every declared field in the existing rows, so nothing goes unchecked for being unseen.
 - A parent creates its children with `createActor` and holds them outside its context, not with XState `spawn`: config must be registered before a child starts, and snapshots must not contain children. Context holds counters, errors and row uids.
 

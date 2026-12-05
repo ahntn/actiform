@@ -79,5 +79,4 @@ export const sharedMembers = (env: FormEnv, actor: AggregateActor, self: () => I
   restoredBelow: () => {
     actor.send({ type: 'restoredBelow' });
   },
-  attach: () => undefined,
 });

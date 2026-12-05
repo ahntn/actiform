@@ -351,7 +351,7 @@ The riskiest unmeasured assumption is the real field machine's cost.
 | `tsdown` | Pre-1.0 at 0.23.7 | Pin the exact version |
 | TypeScript | 7.0 has no compiler API until 7.1, and typescript-eslint requires below 6.1 | Pin 6.0.3 |
 
-**React bindings and field cost** are recorded in `packages/actiform/bench/results/milestone-4.md`, with the machine and conditions.
+**React bindings and field cost** are recorded in `packages/actiform/bench/results/milestone-4.md`, and rerun for the first release in `0.1.0.md`, with the machine and conditions.
 
 **Type cost of about 1,000 declared fields** (`pnpm --filter actiform bench:types`; Apple M4 Pro, Node 24.22.2, TypeScript 6.0.3, median of 5; `tsc` only):
 

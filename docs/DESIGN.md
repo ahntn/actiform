@@ -298,6 +298,14 @@ The form lives outside React, so components only look up actors and subscribe to
 - **Numbers:** the large form shows render counts measured live, and no timings.
 - **Not covered:** screen reader testing, and axe in dark mode.
 
+## Releases
+
+- **Versions:** Changesets, one package and one changelog, starting at 0.1.0. While the version is 0.x the API may change.
+- **Version step:** `pnpm changeset version` is run by hand in a pull request, so CI needs no write access.
+- **Publishing:** a manual workflow on `main`, dry run by default, in an environment that needs approval. It publishes with provenance.
+- **Credentials:** npm cannot set up a trusted publisher for a package that does not exist, so the first version uses a short-lived token. Later versions use trusted publishing. A new trusted publisher expires unless it publishes within two days, so add it just before a release.
+- **Storybook:** deployed to GitHub Pages by a manual workflow.
+
 ## Spike evidence
 
 A throwaway spike found that one actor per field keeps the cost of a keystroke flat as the form grows, while a single actor for the whole form does not. It compared four designs with a small test field machine (two parallel regions, a sync validator).

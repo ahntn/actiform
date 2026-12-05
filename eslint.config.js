@@ -43,6 +43,7 @@ export default defineConfig(
         console: 'readonly',
         process: 'readonly',
         performance: 'readonly',
+        URL: 'readonly',
         gc: 'readonly',
       },
     },

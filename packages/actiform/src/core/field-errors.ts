@@ -28,6 +28,7 @@ export const commitResult = (context: FieldContext): Partial<FieldContext> => {
   const { errors, inFlight, current } = context;
   return {
     current: hasValidationError(errors) ? current : inFlight,
+    isPending: false,
     isValidated: true,
     hasValidated: true,
   };

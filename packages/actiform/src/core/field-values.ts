@@ -37,6 +37,7 @@ export const nextValue = (
       inFlight: value,
       isDirty,
       isValidated: false,
+      isPending: true,
       // A server error describes the old value, and old failures no longer apply.
       errors: {
         ...errors,
@@ -60,7 +61,13 @@ export const hydrated = (
   if (error === undefined) {
     return pristine(value, context.settings);
   }
-  return { ...context, errors: { updater: error }, isValidated: false, hasValidated: false };
+  return {
+    ...context,
+    errors: { updater: error },
+    isPending: false,
+    isValidated: false,
+    hasValidated: false,
+  };
 };
 
 /** A fresh, unvalidated field whose three values all equal `value`. */
@@ -71,6 +78,7 @@ export const pristine = (value: unknown, settings: FieldSettings): FieldContext 
   current: value,
   errors: {},
   isDirty: false,
+  isPending: false,
   isValidated: false,
   hasValidated: false,
 });

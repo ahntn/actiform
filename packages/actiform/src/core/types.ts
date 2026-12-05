@@ -75,6 +75,8 @@ export type FieldContext = {
   current: unknown;
   errors: FieldErrors;
   isDirty: boolean;
+  /** Whether there is an edit that has not been checked yet. */
+  isPending: boolean;
   /** Whether the present in-flight value has a validation result. */
   isValidated: boolean;
   /** Whether any validation has finished since the field was created or restored. */

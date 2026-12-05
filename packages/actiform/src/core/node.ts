@@ -56,11 +56,19 @@ export type InternalAggregate = InternalNode & {
 };
 
 export const toListener = (
-  actor: { subscribe(observer: () => void): { unsubscribe(): void } },
+  actor: {
+    subscribe(observer: { next(): void; complete(): void }): { unsubscribe(): void };
+  },
   listener: () => void,
 ): (() => void) => {
-  const subscription = actor.subscribe(() => {
-    listener();
+  // Stopping an actor completes its observers, so a destroyed node is heard of too.
+  const subscription = actor.subscribe({
+    next: () => {
+      listener();
+    },
+    complete: () => {
+      listener();
+    },
   });
   return () => {
     subscription.unsubscribe();

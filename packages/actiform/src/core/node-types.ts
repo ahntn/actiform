@@ -25,7 +25,9 @@ type BaseNode<TValue, TSnapshot> = {
   getValue(): TValue;
   getSnapshot(): TSnapshot;
   getFlags(): Flags;
-  /** Calls the listener after each transition. Returns the unsubscribe function. */
+  /** True once the node's row was removed or replaced, or the form destroyed. */
+  readonly isDestroyed: boolean;
+  /** Calls the listener after each transition and on destroy. Returns the unsubscribe function. */
   subscribe(listener: () => void): () => void;
 };
 

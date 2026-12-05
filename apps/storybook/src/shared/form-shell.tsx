@@ -1,4 +1,4 @@
-import type { FormNode, SubmitHandler } from 'actiform';
+import type { FormNode, ObjectDef, Shape, SubmitHandler, ValueOf } from 'actiform';
 import { useNodeState, useSubmission } from 'actiform/react';
 import { useRef, useState, type ReactNode } from 'react';
 
@@ -6,19 +6,19 @@ import type { FocusRegistry } from './focus-registry';
 import { statusMessage } from './status-message';
 import { useSubmitFocus } from './use-submit-focus';
 
-type FormShellProps = {
-  form: FormNode;
+type FormShellProps<TShape extends Shape> = {
+  form: FormNode<TShape>;
   registry: FocusRegistry;
   label: string;
   submitLabel: string;
   successMessage: string;
-  onSubmit: SubmitHandler;
+  onSubmit: SubmitHandler<ValueOf<ObjectDef<TShape>>>;
   isCancellable?: boolean;
   children: ReactNode;
 };
 
 /** The lock, the submit button, the form-level error, announcements and focus. */
-export const FormShell = (props: FormShellProps) => {
+export const FormShell = <TShape extends Shape>(props: FormShellProps<TShape>) => {
   const { form, registry, label, submitLabel, successMessage, onSubmit } = props;
   const { isCancellable = false, children } = props;
   const submission = useSubmission(form);

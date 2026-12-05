@@ -1,17 +1,33 @@
 # actiform
 
+[![CI](https://github.com/ahntn/actiform/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ahntn/actiform/actions/workflows/ci.yml)
+[![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](https://github.com/ahntn/actiform/blob/main/LICENSE)
+
 A headless form engine built on [XState](https://stately.ai/docs), with React bindings. Every field
 is its own actor, so a component subscribes only to the field it shows.
+
+It is for large or dynamic React forms where a field's state should survive its component being
+unmounted. The same engine runs without React.
 
 **This is a personal portfolio project.** It makes no claim of production use. The API may change
 while the version is 0.x.
 
 [Storybook](https://ahntn.github.io/actiform/) · [Package](packages/actiform/README.md) ·
-[Design](docs/DESIGN.md)
+[Design](docs/DESIGN.md) · [Changelog](packages/actiform/CHANGELOG.md)
 
 ```bash
 npm install actiform
 ```
+
+Add `react` for `actiform/react`, and `zod` for `actiform/zod`.
+
+| Import | Needs |
+| --- | --- |
+| `actiform` | Node 22.18 or later, or a browser. No React. |
+| `actiform/react` | React 19 (optional peer) |
+| `actiform/zod` | Zod 4 (optional peer) |
+
+TypeScript needs `moduleResolution` set to `node16`, `nodenext` or `bundler`.
 
 ## Without React
 

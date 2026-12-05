@@ -6,3 +6,6 @@ coverage/
 .DS_Store
 .idea/
 .claude/
+
+# Local tool cache; Prettier would otherwise check it.
+.impeccable/hook.cache.json

@@ -1,12 +1,20 @@
 # actiform
 
+[![CI](https://github.com/ahntn/actiform/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ahntn/actiform/actions/workflows/ci.yml)
+[![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](https://github.com/ahntn/actiform/blob/main/LICENSE)
+
 A headless form engine built on XState, with one actor per field.
+
+It is for large or dynamic React forms where a field's state should survive its component being
+unmounted. The same engine runs without React.
 
 **This is a personal portfolio project.** It makes no claim of production use. The API may change
 while the version is 0.x.
 
 [Storybook](https://ahntn.github.io/actiform/) · [Source](https://github.com/ahntn/actiform) ·
-[Design](https://github.com/ahntn/actiform/blob/main/docs/DESIGN.md)
+[Design](https://github.com/ahntn/actiform/blob/main/docs/DESIGN.md) ·
+[Changelog](https://github.com/ahntn/actiform/blob/main/packages/actiform/CHANGELOG.md) ·
+[Contributing](https://github.com/ahntn/actiform/blob/main/CONTRIBUTING.md)
 
 ## Install
 
@@ -149,6 +157,19 @@ Objects and arrays also take `validate` and `validateAsync` for their composed v
 | `dependsOn` | Absolute paths, or `path()` and `row()` for nearby fields |
 | `react` | New value when a dependency changes, or `KEEP` |
 
+### What validators receive
+
+| Function | Arguments |
+| --- | --- |
+| Field `validate` | `value`, `{ defaultValue, dependencies }` |
+| Field `validateAsync` | `value`, `{ defaultValue, dependencies, signal }` |
+| Object or array `validate` | `value` |
+| Object or array `validateAsync` | `value`, `{ signal }` |
+| `updater` | The incoming value |
+| `react` | Dependency values, current value |
+
+`dependencies` follows the order of `dependsOn`. `signal` aborts when the check is replaced.
+
 ## Nodes and the form
 
 - `createForm(definition)` returns the root node. `child()` and `getField(form, 'a.0.b')` get nodes.
@@ -157,6 +178,27 @@ Objects and arrays also take `validate` and `validateAsync` for their composed v
 - `form.submit(handler)` resolves `'success'`, `'invalid'`, `'error'` or `'cancelled'`. Throw
   `SubmitError` in the handler to put server errors on fields.
 - The form also has `cancel`, `submission`, `getSummary` and `destroy`.
+
+### Events
+
+| Send to | `type` |
+| --- | --- |
+| A field | `change`, `set`, `blur`, `validate`, `cancel`, `reset`, `hydrate`, `setError`, `clearError` |
+| An object, array or form | `set`, `hydrate`, `reset`, `validate`, `setError`, `clearError` |
+
+`change`, `set` and `hydrate` carry `value`, and `setError` carries `error`. `change` is user input.
+`set` is a value from code and is validated at once. `hydrate` replaces the defaults without
+validating.
+
+A field's `getSnapshot().context` holds `inFlight`, `current` and `errors`.
+
+### Submit
+
+The handler receives the values and `{ signal }`. `submission.getSnapshot()` gives `status`
+(`idle`, `validating`, `submitting`, `success` or `error`), `attempts`, `firstInvalidPath` and
+`error`.
+
+`createField(config)` makes a single field actor without a form.
 
 ## React hooks
 
@@ -172,6 +214,9 @@ Objects and arrays also take `validate` and `validateAsync` for their composed v
 
 `useForm` destroys its form on unmount, and also when `<Activity>` hides the tree. A form that must
 outlive that belongs to your app: use `createForm`.
+
+`useField`, `useNodeState`, `useValue`, `useSubmission` and `useSummary` also take a selector and an
+optional equality function. `shallowEqual`, the default, is exported.
 
 ## Performance and limits
 

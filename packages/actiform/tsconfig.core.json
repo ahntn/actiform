@@ -1,6 +1,7 @@
 {
   // No DOM lib and no ambient types: core must run in plain Node and the browser.
+  // Core only: Zod's own types need DOM globals, so tsconfig.json checks that entry.
   "extends": "../../tsconfig.base.json",
   "compilerOptions": { "lib": ["es2022"] },
-  "include": ["src"]
+  "include": ["src/core"]
 }

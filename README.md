@@ -1,0 +1,153 @@
+# actiform
+
+A headless form engine built on [XState](https://stately.ai/docs), with React bindings. Every field
+is its own actor, so a component subscribes only to the field it shows.
+
+**This is a personal portfolio project.** It makes no claim of production use. The API may change
+while the version is 0.x.
+
+[Storybook](https://ahntn.github.io/actiform/) · [Package](packages/actiform/README.md) ·
+[Design](docs/DESIGN.md)
+
+```bash
+npm install actiform
+```
+
+## Without React
+
+```ts
+import { array, createForm, field, getField, object, SubmitError } from 'actiform';
+
+const required = (value: string) => (value === '' ? 'Required' : undefined);
+const toNumber = (incoming: unknown) => Number(incoming);
+
+export const form = createForm(
+  object({
+    customer: field({ default: '', validate: required }),
+    lines: array({
+      item: object({
+        qty: field({ default: 1, updater: toNumber }),
+        price: field({ default: 0, updater: toNumber }),
+        total: field({
+          default: 0,
+          dependsOn: ({ path }) => [path<number>('qty'), path<number>('price')],
+          react: ([qty, price]) => qty * price,
+        }),
+      }),
+      default: [{}],
+    }),
+  }),
+);
+
+// What the input shows, then validation.
+form.child('customer').send({ type: 'change', value: 'Ada' });
+form.child('customer').send({ type: 'blur' });
+
+// A value set by code is validated at once.
+getField(form, 'lines.0.price')?.send({ type: 'set', value: '4' });
+
+export const result = await form.submit((values) => {
+  if (values.customer === 'nobody') {
+    throw new SubmitError({ fields: { customer: 'Unknown customer' } });
+  }
+});
+```
+
+## With React
+
+```tsx
+import { field, object, type FieldNode } from 'actiform';
+import { useField, useForm, useSubmission } from 'actiform/react';
+
+const signUp = object({
+  name: field({
+    default: '',
+    validate: (value) => (value === '' ? 'Enter a name.' : undefined),
+  }),
+});
+
+const TextInput = ({ label, node }: { label: string; node: FieldNode<string> }) => {
+  const { value, error, isTouched, onChange, onBlur } = useField(node);
+  return (
+    <label>
+      {label}
+      <input
+        value={value ?? ''}
+        onChange={(event) => {
+          onChange(event.target.value);
+        }}
+        onBlur={onBlur}
+      />
+      {isTouched && error !== undefined && <span role="alert">{error}</span>}
+    </label>
+  );
+};
+
+export const SignUpForm = () => {
+  const form = useForm(signUp);
+  const status = useSubmission(form, (submission) => submission.status);
+  const isLocked = status === 'validating' || status === 'submitting';
+  return (
+    <form
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault();
+        void form.submit((values) => {
+          console.log(values.name);
+        });
+      }}
+    >
+      <fieldset disabled={isLocked}>
+        <TextInput label="Name" node={form.child('name')} />
+      </fieldset>
+      <button type="submit">Sign up</button>
+    </form>
+  );
+};
+```
+
+## How it works
+
+- A definition is a tree of `field()`, `object()` and `array()`. Each node is one actor, held
+  outside React, so unmounting a component loses nothing.
+- A field has three values: the **default** (for dirty and reset), the **in-flight** value the input
+  shows, and the **current** value, which last passed validation. Parents, dependents and submit read
+  the current one.
+- Fields are created on first access. Fields with a reaction are created with the form or their row.
+- Objects and arrays keep counters, not copies of their children's values.
+
+## Performance
+
+From `pnpm bench:react` on an Apple M4 Pro laptop (48 GB, Node 24.22.2, React 19.3.1), in jsdom,
+so these are script costs with no layout or paint. Medians, in milliseconds:
+
+| Case | 1,000 fields | 5,000 fields |
+| --- | --- | --- |
+| Keystroke (one input renders) | 0.09 | 0.10 |
+| Create and mount | 30 | 136 |
+| Swap two rows | 1.1 | 24 |
+| Submit, valid (every input renders twice) | 56 | 286 |
+
+A keystroke stays flat as the form grows. Mount, row operations and submit grow with size.
+
+Full results and conditions: [`bench/results/0.1.0.md`](packages/actiform/bench/results/0.1.0.md).
+
+## Known limits
+
+- Submit renders each field with an async validator twice.
+- Removing a row from a large array has an O(n²) step.
+- A cancelled object or array check leaves no unchecked mark, so the node can look valid until the
+  next commit or submit.
+- A dependency update already queued when `cancel` is called still runs.
+- Snapshots are serialisable, but restoring one is not supported.
+- Editor responsiveness with very large definitions has not been measured.
+- The example forms have had no screen reader testing, and the automated axe checks run in light
+  mode only.
+
+## Development
+
+See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Licence
+
+[MIT](LICENSE)

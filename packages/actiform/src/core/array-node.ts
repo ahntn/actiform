@@ -1,4 +1,9 @@
-import { createAggregateActor, getAggregateFlags, sharedMembers } from './aggregate-node';
+import {
+  createAggregateActor,
+  getAggregateFlags,
+  sendError,
+  sharedMembers,
+} from './aggregate-node';
 import type { AnyDef, ArrayDef } from './definition-types';
 import { composeDefault, rowSeeds } from './defaults';
 import { isIndex } from './dependency-refs';
@@ -43,7 +48,7 @@ const createRowStore = (env: FormEnv, def: ArrayDef, parent: () => InternalAggre
       seeds.set(uid, seed);
       return uid;
     },
-    get: (uid: string, report: Parameters<typeof trackFlags>[1]): InternalNode => {
+    get: (uid: string, report: Parameters<typeof trackFlags>[2]): InternalNode => {
       const existing = nodes.get(uid);
       if (existing) {
         return existing.node;
@@ -55,7 +60,7 @@ const createRowStore = (env: FormEnv, def: ArrayDef, parent: () => InternalAggre
       attachOrDiscard(node, () => nodes.delete(uid));
       seeds.delete(uid);
       // After attach, for the same reason as in object nodes.
-      entry.untrack = trackFlags(node, report);
+      entry.untrack = trackFlags(env, node, report);
       return node;
     },
     valueOf: (uid: string): unknown => {
@@ -69,7 +74,7 @@ const createRowStore = (env: FormEnv, def: ArrayDef, parent: () => InternalAggre
       nodes.delete(uid);
       seeds.delete(uid);
     },
-    created: (): InternalNode[] => [...nodes.values()].map((entry) => entry.node),
+    peek: (uid: string): InternalNode | undefined => nodes.get(uid)?.node,
   };
 };
 
@@ -89,6 +94,7 @@ export const createArrayNode = (
       : rowSeeds(def.defaultRows, false);
   const initialUids = baseline.map(store.add);
   const actor = createAggregateActor({
+    env,
     options: def.options,
     uids: initialUids,
     getValue: () => getUids().map(store.valueOf),
@@ -100,12 +106,20 @@ export const createArrayNode = (
       actor.send({ type: 'children', delta });
     });
 
+  const createdChildren = () =>
+    getUids().flatMap((uid, index): [string, InternalNode][] => {
+      const created = store.peek(uid);
+      return created ? [[String(index), created]] : [];
+    });
+
+  // Every user and code row operation ends here. reset and hydrate do not.
   const apply = (uids: readonly string[], isBaseline = false) => {
     const removed = getUids().filter((uid) => !uids.includes(uid));
     actor.send({ type: 'rows', uids, isBaseline });
     removed.forEach(store.drop);
     env.graph.structureChanged();
     announceChange();
+    env.edited();
   };
   const announceChange = () => {
     actor.send({ type: 'committed' });
@@ -159,6 +173,13 @@ export const createArrayNode = (
   };
 
   const send = (command: AggregateCommand) => {
+    if (sendError(actor, command)) {
+      return;
+    }
+    const isRestore = command.type === 'reset' || command.type === 'hydrate';
+    if (isRestore && env.isLocked() && !env.isRestoring()) {
+      return;
+    }
     if (command.type === 'validate') {
       for (const uid of getUids()) {
         row(uid).send(command);
@@ -166,7 +187,7 @@ export const createArrayNode = (
       actor.send(command);
     } else if (command.type === 'reset') {
       restart([...baseline]);
-    } else if (!Array.isArray(command.value)) {
+    } else if (!('value' in command) || !Array.isArray(command.value)) {
       return;
     } else if (command.type === 'hydrate') {
       restart(rowSeeds(command.value, true));
@@ -200,7 +221,19 @@ export const createArrayNode = (
     getFlags: () => getAggregateFlags(actor, isReordered()),
     send,
     lookup: (segment) => (isIndex(segment) ? child(Number(segment)) : undefined),
-    createdChildren: store.created,
+    createdChildren,
+    cancelChecks: () => {
+      actor.send({ type: 'cancel' });
+      for (const [, created] of createdChildren()) {
+        created.cancelChecks();
+      }
+    },
+    clearExternalErrors: () => {
+      actor.send({ type: 'clearError' });
+      for (const [, created] of createdChildren()) {
+        created.clearExternalErrors();
+      }
+    },
     rows: () => getUids().map((uid) => ({ uid, node: row(uid) })),
     child,
     insert,

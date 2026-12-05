@@ -1,7 +1,10 @@
 export { createField, type FieldActor } from './create-field';
-export { createForm, type FormOptions } from './create-form';
+export { createForm } from './create-form';
+export type { SubmissionState, SubmitStatus } from './form-machine';
+export type { SubmitHandler, SubmitResult } from './form-submit';
 export { array, field, object, type FieldSpec } from './definition';
 export { getField, type PathNode } from './paths';
+export { SubmitError, type SubmitErrorDetails } from './submit-error';
 export { KEEP } from './types';
 export type { AggregateContext, AggregateErrors } from './aggregate-machine';
 export type {
@@ -24,6 +27,7 @@ export type {
   FieldNode,
   FieldSnapshot,
   FormNode,
+  FormSummary,
   NodeOf,
   ObjectNode,
   Row,

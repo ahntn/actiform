@@ -1,11 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { createForm, field, object } from '../src/core/index';
+import { never } from './helpers/never';
 import { tick } from './helpers/tick';
 
 const toNumber = (incoming: unknown) => Number(incoming);
 
-const makeForm = (isLocked = () => false) =>
+const makeForm = () =>
   createForm(
     object({
       name: field({ default: 'Ada' }),
@@ -14,7 +15,6 @@ const makeForm = (isLocked = () => false) =>
         geo: object({ zoom: field({ default: 1, updater: toNumber }) }),
       }),
     }),
-    { isLocked },
   );
 
 describe('object', () => {
@@ -66,7 +66,9 @@ describe('object', () => {
   });
 
   it('ignores set while locked', () => {
-    const form = makeForm(() => true);
+    const form = makeForm();
+    // A handler that never settles keeps the form locked.
+    void form.submit(never);
     form.send({ type: 'set', value: { name: 'Grace' } });
     expect(form.getValue().name).toBe('Ada');
   });

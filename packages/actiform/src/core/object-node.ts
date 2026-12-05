@@ -1,4 +1,9 @@
-import { createAggregateActor, getAggregateFlags, sharedMembers } from './aggregate-node';
+import {
+  createAggregateActor,
+  getAggregateFlags,
+  sendError,
+  sharedMembers,
+} from './aggregate-node';
 import type { AnyDef, ObjectDef } from './definition-types';
 import { composeDefault, isRecord, seedFor } from './defaults';
 import {
@@ -42,7 +47,7 @@ export const createObjectNode = (
         return [key, created ? created.getValue() : composeDefault(childDef, seeds.get(key))];
       }),
     );
-  const actor = createAggregateActor({ options: def.options, uids: [], getValue });
+  const actor = createAggregateActor({ env, options: def.options, uids: [], getValue });
 
   const child = (key: string): InternalNode => {
     const existing = children.get(key);
@@ -60,7 +65,7 @@ export const createObjectNode = (
     seeds.delete(key);
     // After attach, so the child's own commit listener runs before this one: a parent
     // must hear of a new value before it hears that the check is over.
-    trackFlags(created, (delta) => {
+    trackFlags(env, created, (delta) => {
       actor.send({ type: 'children', delta });
     });
     return created;
@@ -82,6 +87,13 @@ export const createObjectNode = (
   };
 
   const send = (command: AggregateCommand) => {
+    if (sendError(actor, command)) {
+      return;
+    }
+    const isRestore = command.type === 'reset' || command.type === 'hydrate';
+    if (isRestore && env.isLocked() && !env.isRestoring()) {
+      return;
+    }
     if (command.type === 'validate') {
       // Every declared child, so that nothing goes unchecked for being unseen.
       for (const key of shape.keys()) {
@@ -123,7 +135,23 @@ export const createObjectNode = (
     send,
     child,
     lookup: (segment) => (shape.has(segment) ? child(segment) : undefined),
-    createdChildren: () => [...children.values()],
+    createdChildren: () =>
+      [...shape.keys()].flatMap((key): [string, InternalNode][] => {
+        const created = children.get(key);
+        return created ? [[key, created]] : [];
+      }),
+    cancelChecks: () => {
+      actor.send({ type: 'cancel' });
+      for (const created of children.values()) {
+        created.cancelChecks();
+      }
+    },
+    clearExternalErrors: () => {
+      actor.send({ type: 'clearError' });
+      for (const created of children.values()) {
+        created.clearExternalErrors();
+      }
+    },
     destroy: () => {
       node.isDestroyed = true;
       for (const created of children.values()) {

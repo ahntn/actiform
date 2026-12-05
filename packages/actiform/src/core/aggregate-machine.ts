@@ -4,7 +4,12 @@ import type { AggregateOptions } from './definition-types';
 import { toErrorMessage } from './field-errors';
 import { addCounts, NO_COUNTS, type Counts } from './flags';
 
-export type AggregateErrors = { sync?: string | undefined; async?: string | undefined };
+export type AggregateErrors = {
+  sync?: string | undefined;
+  async?: string | undefined;
+  /** From outside, such as a server response. A change to the value below clears it. */
+  external?: string | undefined;
+};
 
 /** Snapshot data for an object or array. Child values and actors are not kept here. */
 export type AggregateContext = {
@@ -22,7 +27,10 @@ export type AggregateEvent =
   | { type: 'children'; delta: Counts }
   | { type: 'rows'; uids: readonly string[]; isBaseline: boolean }
   | { type: 'committed' }
+  | { type: 'setError'; error: string }
+  | { type: 'clearError' }
   | { type: 'validate' }
+  | { type: 'cancel' }
   | { type: 'run' }
   | { type: 'restore' };
 
@@ -66,6 +74,11 @@ const base = setup({
     input: {} as AggregateInput,
   },
   actors: { asyncValidator },
+  actions: {
+    clearExternal: assign({
+      errors: (scope) => ({ ...scope.context.errors, external: undefined }),
+    }),
+  },
   guards: {
     hasValidator: (scope) => scope.context.hasValidator,
     childrenSettled: (scope) => scope.context.counts.checking === 0,
@@ -101,8 +114,21 @@ export const aggregateMachine = base.createMachine({
       }),
     },
     // Leaving checking stops the invoked validator, so the latest commit wins.
-    committed: { guard: 'hasValidator', target: '.waiting' },
+    committed: [
+      { guard: 'hasValidator', target: '.waiting', actions: 'clearExternal' },
+      { actions: 'clearExternal' },
+    ],
+    setError: {
+      actions: base.assign({
+        errors: (scope) =>
+          scope.event.type === 'setError'
+            ? { ...scope.context.errors, external: scope.event.error }
+            : scope.context.errors,
+      }),
+    },
+    clearError: { actions: 'clearExternal' },
     validate: { guard: 'hasValidator', target: '.waiting' },
+    cancel: { target: '.settled' },
     restore: { target: '.settled', actions: base.assign({ errors: {} }) },
   },
   states: {
@@ -116,7 +142,12 @@ export const aggregateMachine = base.createMachine({
       on: { validate: {} },
       states: {
         sync: {
-          entry: base.assign({ errors: (scope) => ({ sync: runSync(scope.self) }) }),
+          entry: base.assign({
+            errors: (scope) => ({
+              external: scope.context.errors.external,
+              sync: runSync(scope.self),
+            }),
+          }),
           always: [{ guard: 'needsAsync', target: 'async' }, { target: 'done' }],
         },
         async: {

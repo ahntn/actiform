@@ -76,5 +76,8 @@
   },
   "dependencies": {
     "xstate": "^5.33.4"
+  },
+  "devDependencies": {
+    "zod": "4.6.7"
   }
 }

@@ -88,6 +88,8 @@ export type FieldEvent =
   | { type: 'set'; value: unknown }
   | { type: 'blur' }
   | { type: 'validate' }
+  /** Aborts a running check. The value is left unchecked. */
+  | { type: 'cancel' }
   | { type: 'mount' }
   | { type: 'setError'; error: string }
   | { type: 'clearError' }

@@ -4,13 +4,17 @@ import type { aggregateMachine } from './aggregate-machine';
 import type { FieldActor } from './create-field';
 import type { AnyDef, FieldDef, InputOf, ObjectDef, Shape, ValueOf } from './definition-types';
 import type { Flags } from './flags';
+import type { SubmissionState } from './form-machine';
+import type { SubmitHandler, SubmitResult } from './form-submit';
 import type { FieldEvent } from './types';
 
 export type AggregateCommand<TInput = unknown> =
   | { type: 'set'; value: TInput }
   | { type: 'hydrate'; value: TInput }
   | { type: 'reset' }
-  | { type: 'validate' };
+  | { type: 'validate' }
+  | { type: 'setError'; error: string }
+  | { type: 'clearError' };
 
 export type FieldSnapshot = ReturnType<FieldActor['getSnapshot']>;
 export type AggregateSnapshot = SnapshotFrom<typeof aggregateMachine>;
@@ -71,7 +75,22 @@ export type NodeOf<TDef> =
 
 export type AnyNode = FieldNode | ObjectNode | ArrayNode<unknown>;
 
+/** Root counters in one object, which stays the same until a value in it changes. */
+export type FormSummary = { isValid: boolean; isDirty: boolean; isChecking: boolean };
+
 export type FormNode<TShape extends Shape = Shape> = ObjectNode<TShape> & {
+  /**
+   * Validates everything, then calls the handler with the current values. Never rejects.
+   * While a submit is running, returns that submit's promise.
+   */
+  submit(handler: SubmitHandler<ValueOf<ObjectDef<TShape>>>): Promise<SubmitResult>;
+  /** Aborts the running submit and its checks, and returns to idle. */
+  cancel(): void;
+  readonly submission: {
+    getSnapshot(): SubmissionState;
+    subscribe(listener: () => void): () => void;
+  };
+  getSummary(): FormSummary;
   /** Stops every actor. The form cannot be used afterwards. */
   destroy(): void;
 };

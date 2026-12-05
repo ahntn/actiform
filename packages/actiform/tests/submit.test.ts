@@ -44,6 +44,15 @@ describe('submit', () => {
     expect(form.getSummary().isValid).toBe(false);
   });
 
+  it('validates hydrated values of fields first created during the submit', async () => {
+    const form = makeForm();
+    form.send({ type: 'hydrate', value: { items: [{ title: 'b' }, { title: '' }] } });
+
+    await expect(form.submit(vi.fn())).resolves.toBe('invalid');
+    expect(form.submission.getSnapshot().firstInvalidPath).toBe('items.1.title');
+    expect(form.getValue().items).toEqual([{ title: 'b' }, { title: '' }]);
+  });
+
   it('commits an edit that was still waiting for its debounce', async () => {
     const form = createForm(
       object({ a: field({ default: '', validateOn: { change: true }, debounceMs: 10_000 }) }),

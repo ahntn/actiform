@@ -45,6 +45,8 @@ export default defineConfig(
         performance: 'readonly',
         URL: 'readonly',
         gc: 'readonly',
+        document: 'readonly',
+        setImmediate: 'readonly',
       },
     },
   },

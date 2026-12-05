@@ -60,6 +60,7 @@
     "typecheck": "tsc -p tsconfig.core.json && tsc -p tsconfig.json",
     "test": "vitest run",
     "bench": "tsdown --log-level warn && node --expose-gc bench/field-creation.mjs",
+    "bench:react": "tsdown --log-level warn && node --expose-gc bench/react-form.mjs",
     "bench:types": "tsdown --log-level warn && node bench/type-cost.mjs"
   },
   "peerDependencies": {

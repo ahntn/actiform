@@ -7,7 +7,9 @@ import {
 import type { AnyDef, ObjectDef } from './definition-types';
 import { composeDefault, isRecord, seedFor } from './defaults';
 import {
+  announceRestore,
   attachOrDiscard,
+  isOrphan,
   trackFlags,
   type FormEnv,
   type InternalAggregate,
@@ -61,6 +63,9 @@ export const createObjectNode = (
     const created = env.createNode(childDef, { parent: node, key }, seeds.get(key));
     // In the map before attach, so a dependency that leads back here finds this child.
     children.set(key, created);
+    if (isOrphan(node, created)) {
+      return created;
+    }
     attachOrDiscard(created, () => children.delete(key));
     seeds.delete(key);
     // After attach, so the child's own commit listener runs before this one: a parent
@@ -87,7 +92,7 @@ export const createObjectNode = (
   };
 
   const send = (command: AggregateCommand) => {
-    if (sendError(actor, command)) {
+    if (node.isDestroyed || sendError(actor, command)) {
       return;
     }
     const isRestore = command.type === 'reset' || command.type === 'hydrate';
@@ -123,6 +128,7 @@ export const createObjectNode = (
       }
       actor.send({ type: 'restore' });
     });
+    announceRestore(env, node);
   };
 
   const node: ObjectInternal = {

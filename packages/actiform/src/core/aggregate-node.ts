@@ -76,5 +76,8 @@ export const sharedMembers = (env: FormEnv, actor: AggregateActor, self: () => I
     actor.send({ type: 'committed' });
     announceCommit(env, self());
   },
+  restoredBelow: () => {
+    actor.send({ type: 'restoredBelow' });
+  },
   attach: () => undefined,
 });

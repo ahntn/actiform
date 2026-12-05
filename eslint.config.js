@@ -6,7 +6,7 @@ export default defineConfig(
   globalIgnores(['**/dist/', '.claude/']),
   js.configs.recommended,
   {
-    files: ['**/*.ts'],
+    files: ['**/*.{ts,tsx}'],
     extends: [tseslint.configs.strictTypeChecked],
     languageOptions: {
       parserOptions: {
@@ -45,6 +45,8 @@ export default defineConfig(
         performance: 'readonly',
         URL: 'readonly',
         gc: 'readonly',
+        document: 'readonly',
+        setImmediate: 'readonly',
       },
     },
   },

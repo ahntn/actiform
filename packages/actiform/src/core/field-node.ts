@@ -5,6 +5,7 @@ import { hasValidationError } from './field-errors';
 import type { Flags } from './flags';
 import {
   announceCommit,
+  announceRestore,
   toListener,
   type FormEnv,
   type InternalNode,
@@ -29,6 +30,9 @@ export const createFieldNode = (
   });
 
   const send = (event: FieldEvent) => {
+    if (node.isDestroyed) {
+      return;
+    }
     // Under the lock, only the form may abort a check: submit would gate on it.
     if (event.type === 'cancel' && env.isLocked()) {
       return;
@@ -42,6 +46,7 @@ export const createFieldNode = (
         env.graph.forget(node);
         actor.send(event);
       });
+      announceRestore(env, node);
       return;
     }
     const before: unknown = actor.getSnapshot().context.inFlight;

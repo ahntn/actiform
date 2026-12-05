@@ -9,7 +9,9 @@ import { composeDefault, rowSeeds } from './defaults';
 import { isIndex } from './dependency-refs';
 import {
   announceCommit,
+  announceRestore,
   attachOrDiscard,
+  isOrphan,
   trackFlags,
   type FormEnv,
   type InternalAggregate,
@@ -57,6 +59,9 @@ const createRowStore = (env: FormEnv, def: ArrayDef, parent: () => InternalAggre
       const entry = { node, untrack: (): void => undefined };
       // In the map before attach, so a dependency that leads back here finds this row.
       nodes.set(uid, entry);
+      if (isOrphan(parent(), node)) {
+        return node;
+      }
       attachOrDiscard(node, () => nodes.delete(uid));
       seeds.delete(uid);
       // After attach, for the same reason as in object nodes.
@@ -138,10 +143,14 @@ export const createArrayNode = (
       env.graph.arrayRestored(node);
       env.graph.structureChanged();
     });
+    announceRestore(env, node);
   };
 
+  /** Row operations are ignored while the form is locked, and on a destroyed array. */
+  const isFrozen = () => node.isDestroyed || env.isLocked();
+
   const insert = (index: number, value?: unknown): InternalRow | undefined => {
-    if (env.isLocked()) {
+    if (isFrozen()) {
       return undefined;
     }
     const uid = store.add(value === undefined ? undefined : { value, isHydrated: false });
@@ -152,7 +161,7 @@ export const createArrayNode = (
   };
 
   const rearrange = (change: (uids: string[]) => void) => {
-    if (env.isLocked()) {
+    if (isFrozen()) {
       return;
     }
     const uids = [...getUids()];
@@ -173,7 +182,7 @@ export const createArrayNode = (
   };
 
   const send = (command: AggregateCommand) => {
-    if (sendError(actor, command)) {
+    if (node.isDestroyed || sendError(actor, command)) {
       return;
     }
     const isRestore = command.type === 'reset' || command.type === 'hydrate';
@@ -240,7 +249,7 @@ export const createArrayNode = (
     append: (value) => insert(getUids().length, value),
     prepend: (value) => insert(0, value),
     remove: (uid) => {
-      if (!env.isLocked() && getUids().includes(uid)) {
+      if (!isFrozen() && getUids().includes(uid)) {
         apply(getUids().filter((other) => other !== uid));
       }
     },
@@ -260,7 +269,7 @@ export const createArrayNode = (
       }
     },
     replace: (values) => {
-      if (!env.isLocked()) {
+      if (!isFrozen()) {
         apply(values.map((value) => store.add({ value, isHydrated: false })));
       }
     },

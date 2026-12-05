@@ -27,6 +27,7 @@
     "format": "prettier --write .",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
-    "bench": "pnpm --filter actiform bench"
+    "bench": "pnpm --filter actiform bench",
+    "bench:react": "pnpm --filter actiform bench:react"
   }
 }

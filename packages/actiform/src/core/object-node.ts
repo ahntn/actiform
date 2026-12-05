@@ -90,6 +90,10 @@ export const createObjectNode = (
     if (sendError(actor, command)) {
       return;
     }
+    const isRestore = command.type === 'reset' || command.type === 'hydrate';
+    if (isRestore && env.isLocked() && !env.isRestoring()) {
+      return;
+    }
     if (command.type === 'validate') {
       // Every declared child, so that nothing goes unchecked for being unseen.
       for (const key of shape.keys()) {
@@ -131,7 +135,17 @@ export const createObjectNode = (
     send,
     child,
     lookup: (segment) => (shape.has(segment) ? child(segment) : undefined),
-    createdChildren: () => [...children.values()],
+    createdChildren: () =>
+      [...shape.keys()].flatMap((key): [string, InternalNode][] => {
+        const created = children.get(key);
+        return created ? [[key, created]] : [];
+      }),
+    clearExternalErrors: () => {
+      actor.send({ type: 'clearError' });
+      for (const created of children.values()) {
+        created.clearExternalErrors();
+      }
+    },
     destroy: () => {
       node.isDestroyed = true;
       for (const created of children.values()) {

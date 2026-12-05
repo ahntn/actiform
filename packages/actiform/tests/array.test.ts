@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
 import { array, createForm, field, object } from '../src/core/index';
+import { never } from './helpers/never';
 import { tick } from './helpers/tick';
 
-const makeForm = (isLocked = () => false) =>
+const makeForm = () =>
   createForm(
     object({
       items: array({
@@ -14,7 +15,6 @@ const makeForm = (isLocked = () => false) =>
         default: [{ name: 'a' }, { name: 'b' }],
       }),
     }),
-    { isLocked },
   );
 
 const names = (form: ReturnType<typeof makeForm>) => form.getValue().items.map((row) => row.name);
@@ -110,7 +110,9 @@ describe('array', () => {
   });
 
   it('ignores operations while locked', () => {
-    const form = makeForm(() => true);
+    const form = makeForm();
+    // A handler that never settles keeps the form locked.
+    void form.submit(never);
     const items = form.child('items');
     expect(items.append()).toBeUndefined();
     items.remove('r1');

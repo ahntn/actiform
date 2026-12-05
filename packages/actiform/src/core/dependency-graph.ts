@@ -92,7 +92,7 @@ export const createDependencyGraph = (isRestoring: () => boolean, defer: Defer) 
       if (!seen.has(node)) {
         seen.add(node);
         queue.push(...(links.get(node) ?? []).flatMap((link) => link.target ?? []));
-        queue.push(...(isAggregate(node) ? node.createdChildren() : []));
+        queue.push(...(isAggregate(node) ? node.createdChildren().map(([, child]) => child) : []));
       }
     }
   };

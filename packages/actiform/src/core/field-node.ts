@@ -30,13 +30,22 @@ export const createFieldNode = (
 
   const send = (event: FieldEvent) => {
     if (event.type === 'reset' || event.type === 'hydrate') {
+      // Restoring inside a restore is the form's own work, which the lock lets through.
+      if (env.isLocked() && !env.isRestoring()) {
+        return;
+      }
       env.restore(() => {
         env.graph.forget(node);
         actor.send(event);
       });
       return;
     }
+    const before: unknown = actor.getSnapshot().context.inFlight;
     actor.send(event);
+    const isEdit = event.type === 'change' || event.type === 'set';
+    if (isEdit && !Object.is(before, actor.getSnapshot().context.inFlight)) {
+      env.edited();
+    }
   };
 
   const getFlags = (): Flags => {
@@ -61,10 +70,16 @@ export const createFieldNode = (
     getFlags,
     subscribe: (listener) => toListener(actor, listener),
     send,
+    clearExternalErrors: () => {
+      actor.send({ type: 'clearError' });
+    },
     attach: () => {
       env.graph.link(node, toRefs(def.dependsOn));
       if (seed?.isHydrated) {
-        send({ type: 'hydrate', value: seed.value });
+        // As a restore, so a field first created during a submit still gets its value.
+        env.restore(() => {
+          send({ type: 'hydrate', value: seed.value });
+        });
       }
       let current = node.getValue();
       node.subscribe(() => {

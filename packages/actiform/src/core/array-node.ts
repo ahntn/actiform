@@ -74,7 +74,7 @@ const createRowStore = (env: FormEnv, def: ArrayDef, parent: () => InternalAggre
       nodes.delete(uid);
       seeds.delete(uid);
     },
-    created: (): InternalNode[] => [...nodes.values()].map((entry) => entry.node),
+    peek: (uid: string): InternalNode | undefined => nodes.get(uid)?.node,
   };
 };
 
@@ -106,12 +106,20 @@ export const createArrayNode = (
       actor.send({ type: 'children', delta });
     });
 
+  const createdChildren = () =>
+    getUids().flatMap((uid, index): [string, InternalNode][] => {
+      const created = store.peek(uid);
+      return created ? [[String(index), created]] : [];
+    });
+
+  // Every user and code row operation ends here. reset and hydrate do not.
   const apply = (uids: readonly string[], isBaseline = false) => {
     const removed = getUids().filter((uid) => !uids.includes(uid));
     actor.send({ type: 'rows', uids, isBaseline });
     removed.forEach(store.drop);
     env.graph.structureChanged();
     announceChange();
+    env.edited();
   };
   const announceChange = () => {
     actor.send({ type: 'committed' });
@@ -168,6 +176,10 @@ export const createArrayNode = (
     if (sendError(actor, command)) {
       return;
     }
+    const isRestore = command.type === 'reset' || command.type === 'hydrate';
+    if (isRestore && env.isLocked() && !env.isRestoring()) {
+      return;
+    }
     if (command.type === 'validate') {
       for (const uid of getUids()) {
         row(uid).send(command);
@@ -209,7 +221,13 @@ export const createArrayNode = (
     getFlags: () => getAggregateFlags(actor, isReordered()),
     send,
     lookup: (segment) => (isIndex(segment) ? child(Number(segment)) : undefined),
-    createdChildren: store.created,
+    createdChildren,
+    clearExternalErrors: () => {
+      actor.send({ type: 'clearError' });
+      for (const [, created] of createdChildren()) {
+        created.clearExternalErrors();
+      }
+    },
     rows: () => getUids().map((uid) => ({ uid, node: row(uid) })),
     child,
     insert,

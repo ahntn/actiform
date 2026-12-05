@@ -1,26 +1,23 @@
 import { createArrayNode } from './array-node';
 import { checkDefinition } from './check-definition';
-import type { ObjectDef, Shape } from './definition-types';
+import type { ObjectDef, Shape, ValueOf } from './definition-types';
 import { createDependencyGraph } from './dependency-graph';
 import { createFieldNode } from './field-node';
+import { createLifecycle, type Lifecycle } from './form-machine';
+import { createSubmitter, type SubmitHandler } from './form-submit';
 import type { FormEnv } from './node';
 import type { FormNode } from './node-types';
 import { createObjectNode } from './object-node';
-import { createPendingWork } from './pending-work';
+import { createPendingWork, type PendingWork } from './pending-work';
 
-export type FormOptions = {
-  /** While true, user input, code-set values and array operations are ignored. */
-  isLocked?(): boolean;
-};
-
-const createEnv = (options: FormOptions): FormEnv => {
+const createEnv = (lifecycle: Lifecycle, work: PendingWork): FormEnv => {
   let depth = 0;
   const isRestoring = () => depth > 0;
-  const work = createPendingWork();
   const env: FormEnv = {
     work,
     graph: createDependencyGraph(isRestoring, work.defer),
-    isLocked: () => options.isLocked?.() ?? false,
+    isLocked: lifecycle.isLocked,
+    edited: lifecycle.edited,
     isRestoring,
     restore: (work) => {
       depth += 1;
@@ -44,10 +41,32 @@ const createEnv = (options: FormOptions): FormEnv => {
 
 export const createForm = <TShape extends Shape>(
   definition: ObjectDef<TShape>,
-  options: FormOptions = {},
 ): FormNode<TShape> => {
   checkDefinition(definition);
-  const root = createObjectNode(createEnv(options), definition, { key: '' });
+  const lifecycle = createLifecycle();
+  const work = createPendingWork();
+  const root = createObjectNode(createEnv(lifecycle, work), definition, { key: '' });
+  const submitter = createSubmitter({ root, work, lifecycle });
+  let summary = { isValid: true, isDirty: false, isChecking: false };
+
+  // Added to the root itself, not to a copy: its children hold it as their parent.
+  const form = Object.assign(root, {
+    submit: (handler: SubmitHandler<ValueOf<ObjectDef<TShape>>>) =>
+      submitter.submit(handler as SubmitHandler),
+    submission: { getSnapshot: lifecycle.getSnapshot, subscribe: lifecycle.subscribe },
+    getSummary: () => {
+      const { invalid, dirty, checking } = root.getFlags();
+      const next = { isValid: !invalid, isDirty: dirty, isChecking: checking };
+      if (
+        next.isValid !== summary.isValid ||
+        next.isDirty !== summary.isDirty ||
+        next.isChecking !== summary.isChecking
+      ) {
+        summary = next;
+      }
+      return summary;
+    },
+  });
   // The one cast between the untyped tree and the types of the definition.
-  return root as unknown as FormNode<TShape>;
+  return form as unknown as FormNode<TShape>;
 };

@@ -14,7 +14,10 @@ export type Seed = {
 export type FormEnv = {
   graph: DependencyGraph;
   work: PendingWork;
+  /** True while the form is validating or submitting. One shared flag, so locking is O(1). */
   isLocked: () => boolean;
+  /** Called after a user or code change, as opposed to a reaction or a restore. */
+  edited: () => void;
   /** True inside reset and hydrate, which restore data and so trigger nothing. */
   isRestoring: () => boolean;
   restore: (work: () => void) => void;
@@ -33,6 +36,8 @@ export type InternalNode = {
   subscribe: (listener: () => void) => () => void;
   /** Method syntax: a field takes field events, an object or array takes commands. */
   send(event: { type: string; value?: unknown }): void;
+  /** Removes external errors from this node and every created node below it. */
+  clearExternalErrors: () => void;
   /** Wires and starts what needs the node to be reachable from its parent first. */
   attach: () => void;
   destroy: () => void;
@@ -42,7 +47,8 @@ export type InternalAggregate = InternalNode & {
   readonly kind: 'object' | 'array';
   /** Get-or-create by key or row index. Undefined when there is no such child. */
   lookup: (segment: string) => InternalNode | undefined;
-  createdChildren: () => InternalNode[];
+  /** The created children with their path segments, in definition or row order. */
+  createdChildren: () => [string, InternalNode][];
   /** A value somewhere below changed. */
   childCommitted: () => void;
 };

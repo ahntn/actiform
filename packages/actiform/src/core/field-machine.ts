@@ -159,6 +159,11 @@ export const fieldMachine = base.createMachine({
           // Already checking this value. A new value arrives as internal.check instead.
           on: {
             validate: {},
+            // Marked unchecked: a revalidation has already dropped the old errors.
+            cancel: {
+              target: 'settled',
+              actions: base.assign({ isValidated: false, isPending: true }),
+            },
             // A running check used the old dependency values, so start it again.
             'internal.revalidate': { target: 'checking', reenter: true },
           },

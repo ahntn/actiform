@@ -30,6 +30,7 @@ export type AggregateEvent =
   | { type: 'setError'; error: string }
   | { type: 'clearError' }
   | { type: 'validate' }
+  | { type: 'cancel' }
   | { type: 'run' }
   | { type: 'restore' };
 
@@ -127,6 +128,7 @@ export const aggregateMachine = base.createMachine({
     },
     clearError: { actions: 'clearExternal' },
     validate: { guard: 'hasValidator', target: '.waiting' },
+    cancel: { target: '.settled' },
     restore: { target: '.settled', actions: base.assign({ errors: {} }) },
   },
   states: {

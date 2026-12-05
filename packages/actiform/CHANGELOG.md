@@ -1,5 +1,11 @@
 # actiform
 
+## 0.1.2
+
+### Patch Changes
+
+- 748b5ff: Update the README and package description. No code changes.
+
 ## 0.1.1
 
 ### Patch Changes

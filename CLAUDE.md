@@ -48,7 +48,7 @@ XState 5.33.4 · TypeScript 6.0.3 · tsdown 0.23.7 (exact, pre-1.0) · Vitest 5.
 - Triggers: on change (after debounce), on blur (flushes debounce), on mount (once, at actor start), dependency change (only if validated before), submit/`validate` (always). `set` from code validates immediately; `hydrate`/`reset` skip validation.
 - Dependencies: absolute dotted paths in `dependsOn`, wired by the form, loops rejected at registration, same-tick changes batched. No wildcards.
 - Object/array hold O(1) counters (invalid, checking, dirty, touched, pending), not copies of child values. Array rows have counter uids (`r1`, `r2`…) used as actor identity and React key.
-- Form root = object + submit lifecycle (`idle`, `validating`, `submitting`, `success`, `error`). Locked while validating/submitting. Success completes the journey; status stays `success` until `reset`/`hydrate`/new submit.
+- Form root = object + submit lifecycle (`idle`, `validating`, `submitting`, `success`, `error`). Locked while validating/submitting. After `success` or `error`, a user change, a code `set` or a row operation returns the status to `idle`.
 - React: hooks take an actor, `useSyncExternalStore` with selectors, missing field returns a "missing" binding rather than throwing, StrictMode-safe.
 
 ## Out of scope
@@ -59,13 +59,15 @@ Multi-step flows, MCP server, server-defined form loading, field visibility (ren
 
 ```
 pnpm install
-pnpm test        # vitest, no DOM for core
+pnpm test        # vitest, no DOM for core; stories need a build and Chromium
 pnpm lint        # eslint + prettier --check
 pnpm typecheck
 pnpm format
 pnpm build       # tsdown
 pnpm check:pkg   # publint + attw, run after build
 pnpm bench       # field creation baseline
+pnpm storybook   # dev server, run after build
+pnpm build:storybook
 ```
 
 ## Commit style

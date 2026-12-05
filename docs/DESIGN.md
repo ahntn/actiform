@@ -248,11 +248,12 @@ Statuses are `idle`, `validating`, `submitting`, `success` and `error`. `form.su
 - `cancel()` aborts the handler and all running checks, including ones the user started, unlocks and returns to `idle`. It does nothing when no submit is running. The form's `reset`, `hydrate` and `destroy` also cancel.
 - A `submit` while validating or submitting is ignored and returns the same promise.
 - A handler reports server errors by throwing `SubmitError({ fields, form })`. Field errors are mapped by absolute path as external errors. A path that leads nowhere, including `''`, adds its message to the form-level error, joined with `; `.
-- The first invalid path follows definition and row order. An invalid child wins over its parent's own error, and `''` means the form itself. It is set at the gate and after server errors, and is not kept live.
+- The first invalid path follows definition and row order. An invalid child wins over its parent's own error, and `''` means the form itself. It is set at the gate and after server errors, and is not kept live, so resolve it with `getField` at once. `getField` does not accept `''`, and an object or array path needs something focusable to stand for it.
 - A dependency loop found while submit creates fields sets status `error` with the loop message. The handler is not called.
 - After success the library does nothing. The app can keep the values, call `hydrate(saved)` to make saved data the new default, or call `reset`.
 - After `success` or `error`, a user change, a code `set` or a row operation returns the status to `idle` and drops the form-level error. Reactions and blur do not.
-- The root keeps a submit attempt count so the UI can show errors only after the first attempt. The form's `reset` and `hydrate` set it to 0.
+- The root keeps a submit attempt count so the UI can show errors only after the first attempt. The form's `reset` and `hydrate` set it to 0 and clear `touched`.
+- Fields are not marked touched by submit, so show an error when the field is touched or the count is above 0. With `mount` or `change` validation a field can be invalid before either, and the app decides whether to show it then.
 - `getSummary()` gives `isValid`, `isDirty` and `isChecking` from the same counters.
 
 **Queued work**
@@ -283,9 +284,19 @@ The form lives outside React, so components only look up actors and subscribe to
 - **Subscribing:** hooks use `useSyncExternalStore`. A selector chooses what the component needs, and the selection is cached per snapshot, so a selector that returns a new object cannot loop. Selections are compared shallowly (`Object.is`, plus one level of plain objects and arrays), and a hook takes an optional `isEqual`. A component re-renders only when its selection changes.
 - **Fields in the definition:** `child()` is get-or-create. It creates the actor on first access and returns the same one afterwards. Being idempotent, it is safe to call during render, and unmount never tears it down.
 - **Fields that may not exist:** array rows not yet created, a row removed while its component is still on screen, or a path with no field. `getField` returns `undefined` (a declared field that has no actor yet is created), and a hook given no node or a destroyed one says it is missing. A missing node has nothing to subscribe to, so `useNode(from, path)` watches the arrays along the path and re-renders when the node it leads to appears, goes away or is replaced. `child(key)` on an object is typed as always present; `getField` and array `child(index)` include `undefined`.
-- **Lock:** a component learns of it from `useSubmission`, selecting on the status. Prefer one `<fieldset disabled>`, which re-renders no field.
+- **Lock:** a component learns of it from `useSubmission`, selecting on the status. Prefer one `<fieldset disabled>`, which re-renders no field. A focused input inside it loses focus, so keep submit and cancel outside, and move focus only after the unlocked form has rendered.
 - **StrictMode:** the `mount` validation event fires when the actor starts, not when a component mounts, so a double mount does not validate twice.
-- **Form lifetime:** an optional `useForm(definition)` creates the form once, so later definitions are ignored. Destruction waits a microtask, so a StrictMode remount keeps the form. React also runs effect cleanups when `<Activity>` hides a tree, which destroys the form: one that must survive that belongs to the app. `useForm` is a convenience, and the default is a form owned by the app.
+- **Form lifetime:** an optional `useForm(definition)` creates the form once, so later definitions are ignored. Destruction waits a microtask, so a StrictMode remount keeps the form. React also runs effect cleanups when `<Activity>` hides a tree, which destroys the form: one that must survive that belongs to the app. In development StrictMode also runs the state initializer twice, so a second form is created and never destroyed. Its fields are never created. `useForm` is a convenience, and the default is a form owned by the app.
+
+## Storybook
+
+`apps/storybook` holds the examples. It imports only the public entries, and its form components are example code, not part of the package.
+
+- **Story tests:** every story runs in Chromium through `@storybook/addon-vitest`, and an axe violation fails it. A real browser is needed because jsdom does not reproduce the focus loss of a disabled fieldset. This replaces the planned `vitest-axe`.
+- **StrictMode:** the framework's `strictMode` option does not reach story tests, and a nested `<StrictMode>` did not run effects twice. `.storybook/vitest.setup.ts` sets the global the renderer reads. It is a Storybook internal, so check it on each upgrade.
+- **Focus:** elements are registered by node, not by path, because a path moves to another row on reorder.
+- **Numbers:** the large form shows render counts measured live, and no timings.
+- **Not covered:** screen reader testing, and axe in dark mode.
 
 ## Spike evidence
 
@@ -327,7 +338,7 @@ The riskiest unmeasured assumption is the real field machine's cost.
 | `remove` in a large array | Has an O(n²) step, whose share of the time is unmeasured | Measure before changing |
 | Many `useNode` calls | Each re-walks its path on every change in the arrays it watches; unbenchmarked | Benchmark if used widely |
 | MCP description | Only "state stays serialisable" | Design when the MCP package starts |
-| `vitest-axe` | Version 0.1.0, last published January 2025 | Check it works with Vitest 5 |
+| Storybook | Pinned at 10.6.9, although 11 has been released | Decide on an upgrade separately |
 | `tsdown` | Pre-1.0 at 0.23.7 | Pin the exact version |
 | TypeScript | 7.0 has no compiler API until 7.1, and typescript-eslint requires below 6.1 | Pin 6.0.3 |
 

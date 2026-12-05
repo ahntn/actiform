@@ -6,7 +6,7 @@ import { createFieldNode } from './field-node';
 import { createLifecycle, type Lifecycle } from './form-machine';
 import { createSubmitter, type SubmitHandler } from './form-submit';
 import type { FormEnv } from './node';
-import type { FormNode } from './node-types';
+import type { AggregateCommand, FormNode } from './node-types';
 import { createObjectNode } from './object-node';
 import { createPendingWork, type PendingWork } from './pending-work';
 
@@ -47,12 +47,32 @@ export const createForm = <TShape extends Shape>(
   const work = createPendingWork();
   const root = createObjectNode(createEnv(lifecycle, work), definition, { key: '' });
   const submitter = createSubmitter({ root, work, lifecycle });
+  const baseSend = root.send.bind(root);
+  const baseDestroy = root.destroy.bind(root);
+  let isDestroyed = false;
   let summary = { isValid: true, isDirty: false, isChecking: false };
 
   // Added to the root itself, not to a copy: its children hold it as their parent.
   const form = Object.assign(root, {
     submit: (handler: SubmitHandler<ValueOf<ObjectDef<TShape>>>) =>
-      submitter.submit(handler as SubmitHandler),
+      isDestroyed ? Promise.resolve('cancelled') : submitter.submit(handler as SubmitHandler),
+    cancel: submitter.cancel,
+    send: (command: AggregateCommand) => {
+      if (command.type !== 'reset' && command.type !== 'hydrate') {
+        baseSend(command);
+        return;
+      }
+      // Cancelled first, which unlocks, so the restore is not ignored.
+      submitter.cancel();
+      baseSend(command);
+      lifecycle.send({ type: 'reset' });
+    },
+    destroy: () => {
+      isDestroyed = true;
+      submitter.cancel();
+      baseDestroy();
+      lifecycle.stop();
+    },
     submission: { getSnapshot: lifecycle.getSnapshot, subscribe: lifecycle.subscribe },
     getSummary: () => {
       const { invalid, dirty, checking } = root.getFlags();

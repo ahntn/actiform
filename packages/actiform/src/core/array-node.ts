@@ -222,6 +222,12 @@ export const createArrayNode = (
     send,
     lookup: (segment) => (isIndex(segment) ? child(Number(segment)) : undefined),
     createdChildren,
+    cancelChecks: () => {
+      actor.send({ type: 'cancel' });
+      for (const [, created] of createdChildren()) {
+        created.cancelChecks();
+      }
+    },
     clearExternalErrors: () => {
       actor.send({ type: 'clearError' });
       for (const [, created] of createdChildren()) {

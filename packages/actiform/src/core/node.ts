@@ -38,6 +38,8 @@ export type InternalNode = {
   send(event: { type: string; value?: unknown }): void;
   /** Removes external errors from this node and every created node below it. */
   clearExternalErrors: () => void;
+  /** Aborts running checks on this node and every created node below it. */
+  cancelChecks: () => void;
   /** Wires and starts what needs the node to be reachable from its parent first. */
   attach: () => void;
   destroy: () => void;

@@ -29,6 +29,10 @@ export const createFieldNode = (
   });
 
   const send = (event: FieldEvent) => {
+    // Under the lock, only the form may abort a check: submit would gate on it.
+    if (event.type === 'cancel' && env.isLocked()) {
+      return;
+    }
     if (event.type === 'reset' || event.type === 'hydrate') {
       // Restoring inside a restore is the form's own work, which the lock lets through.
       if (env.isLocked() && !env.isRestoring()) {
@@ -70,6 +74,9 @@ export const createFieldNode = (
     getFlags,
     subscribe: (listener) => toListener(actor, listener),
     send,
+    cancelChecks: () => {
+      actor.send({ type: 'cancel' });
+    },
     clearExternalErrors: () => {
       actor.send({ type: 'clearError' });
     },

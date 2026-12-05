@@ -84,6 +84,8 @@ export type FormNode<TShape extends Shape = Shape> = ObjectNode<TShape> & {
    * While a submit is running, returns that submit's promise.
    */
   submit(handler: SubmitHandler<ValueOf<ObjectDef<TShape>>>): Promise<SubmitResult>;
+  /** Aborts the running submit and its checks, and returns to idle. */
+  cancel(): void;
   readonly submission: {
     getSnapshot(): SubmissionState;
     subscribe(listener: () => void): () => void;

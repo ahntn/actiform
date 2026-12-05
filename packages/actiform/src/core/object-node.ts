@@ -140,6 +140,12 @@ export const createObjectNode = (
         const created = children.get(key);
         return created ? [[key, created]] : [];
       }),
+    cancelChecks: () => {
+      actor.send({ type: 'cancel' });
+      for (const created of children.values()) {
+        created.cancelChecks();
+      }
+    },
     clearExternalErrors: () => {
       actor.send({ type: 'clearError' });
       for (const created of children.values()) {

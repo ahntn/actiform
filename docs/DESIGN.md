@@ -142,7 +142,8 @@ Objects and arrays are aggregates: they own children, summarise them with counte
 **Nodes, creation and ownership**
 
 - Every field, object and array is reached through a node: a small handle around one XState actor, with `send`, `getValue`, `getSnapshot`, `getFlags` and `subscribe`. `createForm` returns the root object's node, which also has `destroy`.
-- Actors are created on first access. A node that does not exist yet contributes its definition default, or the value hydrated into its parent, to composed values. Reading such a value runs the field's updater on hydrated data, and an updater that throws shows no error until the field is created.
+- Actors are created on first access, except a field with a reaction. A node that does not exist yet contributes its definition default, or the value hydrated into its parent, to composed values. Reading such a value runs the field's updater on hydrated data, and an updater that throws shows no error until the field is created.
+- A field with `react` and `dependsOn` is created with the form, or with its row, together with the objects and arrays above it. Created later, it would have missed changes and submit would send a stale value. So its mount validation runs then too, and a loop between reactions is reported by `createForm` or the row operation. Creation still runs no reaction.
 - `validate` creates every declared field in the existing rows, so nothing goes unchecked for being unseen.
 - A parent creates its children with `createActor` and holds them outside its context, not with XState `spawn`: config must be registered before a child starts, and snapshots must not contain children. Context holds counters, errors and row uids.
 
@@ -298,6 +299,14 @@ The form lives outside React, so components only look up actors and subscribe to
 - **Numbers:** the large form shows render counts measured live, and no timings.
 - **Not covered:** screen reader testing, and axe in dark mode.
 
+## Releases
+
+- **Versions:** Changesets, one package and one changelog, starting at 0.1.0. While the version is 0.x the API may change.
+- **Version step:** `pnpm changeset version` is run by hand in a pull request, so CI needs no write access.
+- **Publishing:** a manual workflow on `main`, dry run by default, in an environment that needs approval. It publishes with provenance.
+- **Credentials:** npm cannot set up a trusted publisher for a package that does not exist, so the first version uses a short-lived token. Later versions use trusted publishing. A new trusted publisher expires unless it publishes within two days, so add it just before a release.
+- **Storybook:** deployed to GitHub Pages by a manual workflow.
+
 ## Spike evidence
 
 A throwaway spike found that one actor per field keeps the cost of a keystroke flat as the form grows, while a single actor for the whole form does not. It compared four designs with a small test field machine (two parallel regions, a sync validator).
@@ -342,7 +351,7 @@ The riskiest unmeasured assumption is the real field machine's cost.
 | `tsdown` | Pre-1.0 at 0.23.7 | Pin the exact version |
 | TypeScript | 7.0 has no compiler API until 7.1, and typescript-eslint requires below 6.1 | Pin 6.0.3 |
 
-**React bindings and field cost** are recorded in `packages/actiform/bench/results/milestone-4.md`, with the machine and conditions.
+**React bindings and field cost** are recorded in `packages/actiform/bench/results/milestone-4.md`, and rerun for the first release in `0.1.0.md`, with the machine and conditions.
 
 **Type cost of about 1,000 declared fields** (`pnpm --filter actiform bench:types`; Apple M4 Pro, Node 24.22.2, TypeScript 6.0.3, median of 5; `tsc` only):
 

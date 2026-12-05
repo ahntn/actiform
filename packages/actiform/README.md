@@ -2,5 +2,194 @@
 
 A headless form engine built on XState, with one actor per field.
 
-This is a personal portfolio project. It is unreleased, and it makes no claim of
-production use. See `docs/DESIGN.md` in the repository for the design.
+**This is a personal portfolio project.** It makes no claim of production use. The API may change
+while the version is 0.x.
+
+[Storybook](https://ahntn.github.io/actiform/) · [Source](https://github.com/ahntn/actiform) ·
+[Design](https://github.com/ahntn/actiform/blob/main/docs/DESIGN.md)
+
+## Install
+
+```bash
+npm install actiform
+```
+
+| Import | Needs |
+| --- | --- |
+| `actiform` | Node 22.18 or later, or a browser. No React. |
+| `actiform/react` | React 19 (optional peer) |
+| `actiform/zod` | Zod 4 (optional peer) |
+
+TypeScript needs `moduleResolution` set to `node16`, `nodenext` or `bundler`.
+
+## Without React
+
+```ts
+import { array, createForm, field, getField, object, SubmitError } from 'actiform';
+
+const required = (value: string) => (value === '' ? 'Required' : undefined);
+const toNumber = (incoming: unknown) => Number(incoming);
+
+export const form = createForm(
+  object({
+    customer: field({ default: '', validate: required }),
+    lines: array({
+      item: object({
+        qty: field({ default: 1, updater: toNumber }),
+        price: field({ default: 0, updater: toNumber }),
+        total: field({
+          default: 0,
+          dependsOn: ({ path }) => [path<number>('qty'), path<number>('price')],
+          react: ([qty, price]) => qty * price,
+        }),
+      }),
+      default: [{}],
+    }),
+  }),
+);
+
+// What the input shows, then validation.
+form.child('customer').send({ type: 'change', value: 'Ada' });
+form.child('customer').send({ type: 'blur' });
+
+// A value set by code is validated at once.
+getField(form, 'lines.0.price')?.send({ type: 'set', value: '4' });
+
+export const result = await form.submit((values) => {
+  if (values.customer === 'nobody') {
+    throw new SubmitError({ fields: { customer: 'Unknown customer' } });
+  }
+});
+```
+
+## With React
+
+```tsx
+import { field, object, type FieldNode } from 'actiform';
+import { useField, useForm, useSubmission } from 'actiform/react';
+
+const signUp = object({
+  name: field({
+    default: '',
+    validate: (value) => (value === '' ? 'Enter a name.' : undefined),
+  }),
+});
+
+const TextInput = ({ label, node }: { label: string; node: FieldNode<string> }) => {
+  const { value, error, isTouched, onChange, onBlur } = useField(node);
+  return (
+    <label>
+      {label}
+      <input
+        value={value ?? ''}
+        onChange={(event) => {
+          onChange(event.target.value);
+        }}
+        onBlur={onBlur}
+      />
+      {isTouched && error !== undefined && <span role="alert">{error}</span>}
+    </label>
+  );
+};
+
+export const SignUpForm = () => {
+  const form = useForm(signUp);
+  const status = useSubmission(form, (submission) => submission.status);
+  const isLocked = status === 'validating' || status === 'submitting';
+  return (
+    <form
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault();
+        void form.submit((values) => {
+          console.log(values.name);
+        });
+      }}
+    >
+      <fieldset disabled={isLocked}>
+        <TextInput label="Name" node={form.child('name')} />
+      </fieldset>
+      <button type="submit">Sign up</button>
+    </form>
+  );
+};
+```
+
+## With Zod
+
+```ts
+import { field, object } from 'actiform';
+import { zodValidator } from 'actiform/zod';
+import { z } from 'zod';
+
+export const login = object({
+  email: field({ default: '', validate: zodValidator(z.email('Enter a valid email address.')) }),
+});
+```
+
+Only the schema's verdict is used. Transforms do not change the value, so parse in `updater`.
+
+## Definition
+
+| Builder | Takes |
+| --- | --- |
+| `field(spec)` | `default`, and the options below |
+| `object(shape, options?)` | Named children. Keys cannot contain a dot. |
+| `array({ item, default? })` | One template for every row |
+
+Objects and arrays also take `validate` and `validateAsync` for their composed value.
+
+| Field option | Does |
+| --- | --- |
+| `validate`, `validateAsync` | Return an error message, or `undefined` |
+| `validateOn` | `blur` (on by default), `change`, `mount` |
+| `debounceMs` | Delay for `change`, 300 by default |
+| `updater` | Preprocesses incoming values |
+| `isEqual` | Compares values, `Object.is` by default |
+| `dependsOn` | Absolute paths, or `path()` and `row()` for nearby fields |
+| `react` | New value when a dependency changes, or `KEEP` |
+
+## Nodes and the form
+
+- `createForm(definition)` returns the root node. `child()` and `getField(form, 'a.0.b')` get nodes.
+- Every node has `send`, `getValue`, `getSnapshot`, `getFlags` and `subscribe`.
+- Arrays have `rows`, `append`, `prepend`, `insert`, `remove`, `move`, `swap` and `replace`.
+- `form.submit(handler)` resolves `'success'`, `'invalid'`, `'error'` or `'cancelled'`. Throw
+  `SubmitError` in the handler to put server errors on fields.
+- The form also has `cancel`, `submission`, `getSummary` and `destroy`.
+
+## React hooks
+
+| Hook | Gives |
+| --- | --- |
+| `useField(node)` | One field's state and `onChange`, `onBlur`, `setValue` |
+| `useRows(array)` | Rows as `{ uid, node }` |
+| `useNode(from, path)` | A node that may not exist yet |
+| `useNodeState(node)` | Flags and errors of an object or array |
+| `useValue(node)` | Composed value; re-renders on any change below |
+| `useSubmission(form)`, `useSummary(form)` | Submit status; valid, dirty, checking |
+| `useForm(definition)` | A form owned by one component |
+
+`useForm` destroys its form on unmount, and also when `<Activity>` hides the tree. A form that must
+outlive that belongs to your app: use `createForm`.
+
+## Performance and limits
+
+From `pnpm bench:react` on an Apple M4 Pro laptop (48 GB, Node 24.22.2, React 19.3.1), in jsdom,
+so these are script costs with no layout or paint. Medians, in milliseconds:
+
+| Case | 1,000 fields | 5,000 fields |
+| --- | --- | --- |
+| Keystroke (one input renders) | 0.09 | 0.10 |
+| Create and mount | 30 | 136 |
+| Swap two rows | 1.1 | 24 |
+| Submit, valid (every input renders twice) | 56 | 286 |
+
+A keystroke stays flat as the form grows. Mount, row operations and submit grow with size.
+
+See the [full results](https://github.com/ahntn/actiform/blob/main/packages/actiform/bench/results/0.1.0.md) and the
+[known limits](https://github.com/ahntn/actiform#known-limits).
+
+## Licence
+
+MIT

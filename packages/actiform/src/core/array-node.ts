@@ -7,6 +7,7 @@ import {
 import type { AnyDef, ArrayDef } from './definition-types';
 import { composeDefault, rowSeeds } from './defaults';
 import { isIndex } from './dependency-refs';
+import { hasReaction } from './has-reaction';
 import {
   announceCommit,
   announceRestore,
@@ -111,6 +112,13 @@ export const createArrayNode = (
       actor.send({ type: 'children', delta });
     });
 
+  /** Rows whose template reacts are created with the row, not on first access. */
+  const createReactiveRows = () => {
+    if (hasReaction(def.item as AnyDef)) {
+      getUids().forEach(row);
+    }
+  };
+
   const createdChildren = () =>
     getUids().flatMap((uid, index): [string, InternalNode][] => {
       const created = store.peek(uid);
@@ -122,6 +130,7 @@ export const createArrayNode = (
     const removed = getUids().filter((uid) => !uids.includes(uid));
     actor.send({ type: 'rows', uids, isBaseline });
     removed.forEach(store.drop);
+    createReactiveRows();
     env.graph.structureChanged();
     announceChange();
     env.edited();
@@ -140,6 +149,7 @@ export const createArrayNode = (
       actor.send({ type: 'rows', uids, isBaseline: true });
       removed.forEach(store.drop);
       actor.send({ type: 'restore' });
+      createReactiveRows();
       env.graph.arrayRestored(node);
       env.graph.structureChanged();
     });
@@ -229,6 +239,7 @@ export const createArrayNode = (
     getValue: () => getUids().map(store.valueOf),
     getFlags: () => getAggregateFlags(actor, isReordered()),
     send,
+    attach: createReactiveRows,
     lookup: (segment) => (isIndex(segment) ? child(Number(segment)) : undefined),
     createdChildren,
     cancelChecks: () => {

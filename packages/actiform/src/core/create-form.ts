@@ -87,6 +87,8 @@ export const createForm = <TShape extends Shape>(
       return summary;
     },
   });
+  // The root has no parent to attach it, so the form does. Last, once the root is whole.
+  root.attach();
   // The one cast between the untyped tree and the types of the definition.
   return form as unknown as FormNode<TShape>;
 };

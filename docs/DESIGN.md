@@ -8,7 +8,7 @@ A headless form engine where every field is its own XState actor, built so that 
 
 This library targets large, dynamic React forms, where common form libraries either re-render too much or lose field state when components remount. Each field's state lives in its own actor outside React, and a component subscribes only to the field it shows.
 
-It is a portfolio project under the MIT licence. The README will say so plainly and will make no claims of users or production use. Any performance number will come from a benchmark in this repo, reported with the machine used. The package is named `actiform`.
+It is a public library under the MIT licence. The README makes no claims of users or production use that do not exist. Any performance number will come from a benchmark in this repo, reported with the machine used. The package is named `actiform`.
 
 **In version 1**
 

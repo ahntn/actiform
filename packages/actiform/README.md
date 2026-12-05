@@ -9,8 +9,7 @@ A headless form engine built on XState, with one actor per field.
 It is for large or dynamic React forms where a field's state should survive its component being
 unmounted. The same engine runs without React.
 
-**This is a personal portfolio project.** It makes no claim of production use. The API may change
-while the version is 0.x.
+The API may change while the version is 0.x.
 
 [Storybook](https://ahntn.github.io/actiform/) · [Source](https://github.com/ahntn/actiform) ·
 [Design](https://github.com/ahntn/actiform/blob/main/docs/DESIGN.md) ·

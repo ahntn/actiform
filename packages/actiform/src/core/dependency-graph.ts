@@ -1,13 +1,26 @@
 import { isIndex, type DependencyRef } from './dependency-refs';
 import type { InternalAggregate, InternalNode } from './node';
 
-type Link = { ref: DependencyRef; target?: InternalNode | undefined; isRemoved?: boolean };
+type Link = {
+  ref: DependencyRef;
+  target?: InternalNode | undefined;
+  /** Set when a row operation removed the target: the objects and arrays that were above it. */
+  removedFrom?: Set<InternalNode> | undefined;
+};
 
 const isAggregate = (node: InternalNode): node is InternalAggregate => node.kind !== 'field';
 
 const findRow = (node: InternalNode): InternalNode | undefined => {
   const { parent } = node.position;
   return parent?.kind === 'array' ? node : parent && findRow(parent);
+};
+
+const getAncestors = (node: InternalNode): Set<InternalNode> => {
+  const found = new Set<InternalNode>();
+  for (let next = node.position.parent; next; next = next.position.parent) {
+    found.add(next);
+  }
+  return found;
 };
 
 const getRoot = (node: InternalNode): InternalNode =>
@@ -123,8 +136,19 @@ export const createDependencyGraph = (isRestoring: () => boolean) => {
       for (const dependent of [...unresolved]) {
         unresolved.delete(dependent);
         for (const link of links.get(dependent) ?? []) {
-          if (!link.target && !link.isRemoved && connect(dependent, link) && !isRestoring()) {
+          if (!link.target && !link.removedFrom && connect(dependent, link) && !isRestoring()) {
             schedule(changed, dependent);
+          }
+        }
+      }
+    },
+    /** Reset or hydrate rebuilt this array, so links to rows removed from it may return. */
+    arrayRestored: (array: InternalNode) => {
+      for (const [dependent, own] of links) {
+        for (const link of own) {
+          if (link.removedFrom?.has(array)) {
+            link.removedFrom = undefined;
+            unresolved.add(dependent);
           }
         }
       }
@@ -145,10 +169,17 @@ export const createDependencyGraph = (isRestoring: () => boolean) => {
         for (const link of links.get(dependent) ?? []) {
           if (link.target === node) {
             link.target = undefined;
-            link.isRemoved = true;
+            // Reset and hydrate replace rows rather than remove them: wait for the new one.
+            if (isRestoring()) {
+              unresolved.add(dependent);
+            } else {
+              link.removedFrom = getAncestors(node);
+            }
           }
         }
-        schedule(removed, dependent);
+        if (!isRestoring()) {
+          schedule(removed, dependent);
+        }
       }
       dependents.delete(node);
     },

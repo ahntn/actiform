@@ -136,6 +136,49 @@ describe('dependencies', () => {
     expect(form.child('first').getValue()).toBe('one');
   });
 
+  it.each(['reset', 'hydrate'] as const)('reconnect a row index after %s', async (type) => {
+    const form = makeIndexed();
+    form.child('list').append('one');
+    form.child('first');
+    await tick();
+    const command = type === 'reset' ? { type } : { type, value: { list: ['saved'] } };
+    // The default list is empty, so a reset leaves the link waiting for a row.
+    form.send(command);
+    await tick();
+    if (type === 'reset') {
+      form.child('list').append('again');
+    } else {
+      form.child('list').child(0)?.send({ type: 'set', value: 'edited' });
+    }
+    await tick();
+    expect(form.child('first').getValue()).toBe(type === 'reset' ? 'again' : 'edited');
+  });
+
+  it('reconnect a removed row index only when its array is restored', async () => {
+    const form = createForm(
+      object({
+        list: array({ item: field({ default: 'a' }), default: ['a', 'b'] }),
+        other: array({ item: field({ default: '' }) }),
+        first: field({
+          default: '',
+          dependsOn: ['list.0'],
+          react: (values) => String(values[0]),
+        }),
+      }),
+    );
+    form.child('first');
+    form.child('list').remove('r1');
+    form.child('other').send({ type: 'reset' });
+    getField(form, 'list.0')?.send({ type: 'set', value: 'shifted' });
+    await tick();
+    expect(form.child('first').getValue()).toBe('');
+
+    form.child('list').send({ type: 'reset' });
+    getField(form, 'list.0')?.send({ type: 'set', value: 'restored' });
+    await tick();
+    expect(form.child('first').getValue()).toBe('restored');
+  });
+
   it('allow a row to depend on the row before it', () => {
     const form = createForm(
       object({

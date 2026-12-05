@@ -1,0 +1,7 @@
+{
+  // What tsdown builds with. The React entry needs DOM types, so core's stricter
+  // check stays in tsconfig.core.json and runs as part of typecheck.
+  "extends": "./tsconfig.json",
+  "include": ["src"],
+  "exclude": ["src/core/env.d.ts"]
+}

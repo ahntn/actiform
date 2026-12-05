@@ -26,7 +26,6 @@ One published package `actiform` with sub-exports, inside a pnpm workspace.
 ```
 packages/actiform/   src/core, src/react, src/zod, tests, tsdown config
 apps/storybook/      stories, docs theme (Impeccable)
-examples/            mantine, material-ui (not published, not in core)
 docs/DESIGN.md       design spec
 ```
 

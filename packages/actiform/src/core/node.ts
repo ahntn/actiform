@@ -1,0 +1,104 @@
+import type { AnyDef } from './definition-types';
+import type { DependencyGraph } from './dependency-graph';
+import { getDelta, NO_FLAGS, type Counts, type Flags } from './flags';
+
+/** A starting value handed down by a parent, replacing the definition's default. */
+export type Seed = {
+  value: unknown;
+  /** Hydrated values pass through the updater. Default values do not. */
+  isHydrated: boolean;
+};
+
+/** What every node of one form shares. */
+export type FormEnv = {
+  graph: DependencyGraph;
+  isLocked: () => boolean;
+  /** True inside reset and hydrate, which restore data and so trigger nothing. */
+  isRestoring: () => boolean;
+  restore: (work: () => void) => void;
+  createNode: (def: AnyDef, position: Position, seed?: Seed) => InternalNode;
+};
+
+export type Position = { parent?: InternalAggregate; key: string };
+
+/** The untyped view of a node that the form works with. */
+export type InternalNode = {
+  readonly kind: AnyDef['kind'];
+  readonly position: Position;
+  isDestroyed: boolean;
+  getValue: () => unknown;
+  getFlags: () => Flags;
+  subscribe: (listener: () => void) => () => void;
+  /** Method syntax: a field takes field events, an object or array takes commands. */
+  send(event: { type: string; value?: unknown }): void;
+  /** Wires and starts what needs the node to be reachable from its parent first. */
+  attach: () => void;
+  destroy: () => void;
+};
+
+export type InternalAggregate = InternalNode & {
+  readonly kind: 'object' | 'array';
+  /** Get-or-create by key or row index. Undefined when there is no such child. */
+  lookup: (segment: string) => InternalNode | undefined;
+  createdChildren: () => InternalNode[];
+  /** A value somewhere below changed. */
+  childCommitted: () => void;
+};
+
+export const toListener = (
+  actor: { subscribe(observer: () => void): { unsubscribe(): void } },
+  listener: () => void,
+): (() => void) => {
+  const subscription = actor.subscribe(() => {
+    listener();
+  });
+  return () => {
+    subscription.unsubscribe();
+  };
+};
+
+/** Tells dependents and every ancestor that this node's value changed. */
+export const announceCommit = (env: FormEnv, node: InternalNode): void => {
+  if (env.isRestoring()) {
+    return;
+  }
+  env.graph.targetChanged(node);
+  node.position.parent?.childCommitted();
+};
+
+/** A node that cannot be wired is thrown away, so the next access fails the same way. */
+export const attachOrDiscard = (node: InternalNode, forget: () => void): void => {
+  try {
+    node.attach();
+  } catch (error) {
+    forget();
+    node.destroy();
+    throw error;
+  }
+};
+
+/** Keeps a parent's counts in step with one child. Returns the function that undoes it. */
+export const trackFlags = (child: InternalNode, report: (delta: Counts) => void): (() => void) => {
+  let reported: Flags = NO_FLAGS;
+  let isTracking = true;
+  const sync = (next: Flags) => {
+    const delta = getDelta(reported, next);
+    reported = next;
+    if (delta) {
+      report(delta);
+    }
+  };
+  const update = () => {
+    if (isTracking && !child.isDestroyed) {
+      sync(child.getFlags());
+    }
+  };
+  const unsubscribe = child.subscribe(update);
+  // Deferred, so that creating a child during a React render does not update its parent.
+  queueMicrotask(update);
+  return () => {
+    isTracking = false;
+    unsubscribe();
+    sync(NO_FLAGS);
+  };
+};

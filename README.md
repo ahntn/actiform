@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/ahntn/actiform/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ahntn/actiform/actions/workflows/ci.yml)
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](https://github.com/ahntn/actiform/blob/main/LICENSE)
+[![Sponsor](https://img.shields.io/github/sponsors/ahntn)](https://github.com/sponsors/ahntn)
 
 A headless form engine built on [XState](https://stately.ai/docs), with React bindings. Every field
 is its own actor, so a component subscribes only to the field it shows.
@@ -163,6 +164,22 @@ Full results and conditions: [`bench/results/0.1.0.md`](packages/actiform/bench/
 ## Development
 
 See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Support
+
+actiform is free and MIT-licensed. If it is useful to you, please consider
+[sponsoring on GitHub](https://github.com/sponsors/ahntn).
+
+### Sponsors
+
+<a href="https://gambasoft.com">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/sponsors/gambasoft-horizontal-light.svg">
+    <img src="docs/sponsors/gambasoft-horizontal-dark.svg" alt="Gambasoft" width="140">
+  </picture>
+</a>
+
+Your logo could be here. [Become a sponsor](https://github.com/sponsors/ahntn).
 
 ## Licence
 

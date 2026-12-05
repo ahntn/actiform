@@ -31,6 +31,6 @@
     "bench": "pnpm --filter actiform bench",
     "bench:react": "pnpm --filter actiform bench:react",
     "build:storybook": "pnpm --filter @actiform/storybook build:storybook",
-    "storybook": "pnpm --filter @actiform/storybook dev"
+    "storybook": "pnpm --filter actiform build && pnpm --filter @actiform/storybook dev"
   }
 }

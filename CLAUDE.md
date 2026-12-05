@@ -66,7 +66,7 @@ pnpm format
 pnpm build       # tsdown
 pnpm check:pkg   # publint + attw, run after build
 pnpm bench       # field creation baseline
-pnpm storybook   # dev server, run after build
+pnpm storybook   # builds the package, then starts the dev server
 pnpm build:storybook
 ```
 

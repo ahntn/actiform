@@ -1,0 +1,30 @@
+import { Canvas, Meta, Source } from '@storybook/addon-docs/blocks';
+
+import * as Stories from './async.stories';
+import component from './sign-up-form.tsx?raw';
+import definition from './definition.ts?raw';
+
+<Meta of={Stories} />
+
+# Async validation
+
+<Canvas of={Stories.Username} />
+
+## Try this
+
+- Type `marlin` and wait. Then keep typing before the answer arrives.
+- In the **Slow Submit** story, submit and cancel.
+
+## A slow submit
+
+This server takes a minute, so there is time to cancel.
+
+<Canvas of={Stories.SlowSubmit} />
+
+## Code
+
+The validator gets an abort signal. A result for a replaced value is dropped.
+
+<Source code={definition} language="ts" />
+
+<Source code={component} language="tsx" />

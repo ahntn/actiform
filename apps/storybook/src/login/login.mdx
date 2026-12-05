@@ -1,0 +1,30 @@
+import { Canvas, Meta, Source } from '@storybook/addon-docs/blocks';
+
+import * as Stories from './login.stories';
+import component from './login-form.tsx?raw';
+import definition from './definition.ts?raw';
+
+<Meta of={Stories} />
+
+# Login
+
+<Canvas of={Stories.Default} />
+
+## Try this
+
+- Press **Sign in** with both fields empty. Focus moves to the email.
+- Sign in with `locked@example.test` to get a server error, then edit the email.
+
+## A second form on the same page
+
+Each story calls `useForm`, so the two forms share nothing.
+
+<Canvas of={Stories.ServerError} />
+
+## Code
+
+A handler reports server errors by throwing `SubmitError`. Field errors are matched by path.
+
+<Source code={definition} language="ts" />
+
+<Source code={component} language="tsx" />

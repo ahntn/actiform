@@ -12,6 +12,7 @@
     "@changesets/cli": "3.1.0",
     "@eslint/js": "10.0.1",
     "eslint": "10.16.0",
+    "eslint-plugin-storybook": "10.6.9",
     "prettier": "3.10.2",
     "publint": "0.3.25",
     "tsdown": "0.23.7",
@@ -28,6 +29,8 @@
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
     "bench": "pnpm --filter actiform bench",
-    "bench:react": "pnpm --filter actiform bench:react"
+    "bench:react": "pnpm --filter actiform bench:react",
+    "build:storybook": "pnpm --filter @actiform/storybook build:storybook",
+    "storybook": "pnpm --filter @actiform/storybook dev"
   }
 }

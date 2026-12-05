@@ -9,3 +9,4 @@ coverage/
 
 # Local tool cache; Prettier would otherwise check it.
 .impeccable/hook.cache.json
+storybook-static/

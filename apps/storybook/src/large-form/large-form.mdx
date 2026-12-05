@@ -1,0 +1,21 @@
+import { Canvas, Meta, Source } from '@storybook/addon-docs/blocks';
+
+import * as Stories from './large-form.stories';
+import component from './counted-field.tsx?raw';
+
+<Meta of={Stories} />
+
+# Large form
+
+<Canvas of={Stories.HundredFields} />
+
+## Try this
+
+- Type in one field and read its render count. Its neighbours do not change.
+- Press **Count fields that re-rendered**.
+
+## Code
+
+Counts are measured live in your browser and are not benchmark results. Development builds with StrictMode render components twice per commit; these count commits.
+
+<Source code={component} language="tsx" />

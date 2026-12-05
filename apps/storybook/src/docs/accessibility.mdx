@@ -1,0 +1,38 @@
+import { Meta } from '@storybook/addon-docs/blocks';
+
+<Meta title="Accessibility" />
+
+# Accessibility
+
+actiform is headless, so these behaviours belong to the example components. Copy what you need.
+
+## Fields
+
+Each input has a label. An error is linked with `aria-describedby` and sets `aria-invalid`. It shows
+once the field has been blurred or a submit has been tried.
+
+## The lock
+
+One `<fieldset disabled>` locks the form during a submit. A disabled input cannot keep focus, so:
+
+- Submit and Cancel sit outside the fieldset.
+- Focus moves only after the unlocked form has rendered.
+
+## Focus after submit
+
+`form.submission.getSnapshot().firstInvalidPath` names the first problem. It is resolved with
+`getField` at once, because it is not updated when rows move. An empty string means the form itself,
+which `getField` does not accept, so handle it separately.
+
+## Rows
+
+| Action | Focus goes to                                      |
+| ------ | -------------------------------------------------- |
+| Add    | The first input of the new row                     |
+| Move   | The button that was pressed                        |
+| Remove | The next row, else the previous row, else Add line |
+
+## What is checked
+
+Every story runs in Chromium with axe, and the focus rules above are asserted in play functions.
+Automated checks do not replace testing with a screen reader, which has not been done.

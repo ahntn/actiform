@@ -11,6 +11,8 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
+    env:
+      STORYBOOK_DISABLE_TELEMETRY: '1'
     strategy:
       matrix:
         # The oldest supported Node and the current LTS line.
@@ -23,8 +25,11 @@ jobs:
           node-version: ${{ matrix.node }}
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm lint
-      - run: pnpm typecheck
-      - run: pnpm test
+      # First, because the stories import the built package.
       - run: pnpm build
       - run: pnpm check:pkg
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm --filter @actiform/storybook exec playwright install --with-deps chromium
+      - run: pnpm test
+      - run: pnpm build:storybook

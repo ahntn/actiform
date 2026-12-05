@@ -1,16 +1,21 @@
 import js from '@eslint/js';
 import { defineConfig, globalIgnores } from 'eslint/config';
+import storybook from 'eslint-plugin-storybook';
 import tseslint from 'typescript-eslint';
 
 export default defineConfig(
-  globalIgnores(['**/dist/', '.claude/']),
+  globalIgnores(['**/dist/', '**/storybook-static/', '.claude/']),
   js.configs.recommended,
   {
     files: ['**/*.{ts,tsx}'],
     extends: [tseslint.configs.strictTypeChecked],
     languageOptions: {
       parserOptions: {
-        project: ['packages/*/tsconfig.json', 'packages/*/tsconfig.core.json'],
+        project: [
+          'packages/*/tsconfig.json',
+          'packages/*/tsconfig.core.json',
+          'apps/*/tsconfig.json',
+        ],
         tsconfigRootDir: import.meta.dirname,
       },
     },
@@ -19,6 +24,7 @@ export default defineConfig(
       'func-style': ['error', 'expression'],
     },
   },
+  storybook.configs['flat/recommended'],
   {
     // The core entry is used without React, so nothing in it may reach React.
     files: ['packages/actiform/src/core/**'],

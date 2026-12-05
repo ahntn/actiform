@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor } from 'storybook/test';
 
+import { onRequest } from '../shared/on-request';
 import { ProfileForm } from './profile-form';
 
 const meta = {
@@ -13,7 +14,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Profile: Story = {
-  play: async (context) => {
+  play: onRequest(async (context) => {
     const { canvas } = context;
     const street = canvas.getByLabelText('Street');
     const password = canvas.getByLabelText('Password');
@@ -41,5 +42,5 @@ export const Profile: Story = {
     await userEvent.type(confirm, '!');
     await userEvent.click(submit);
     await waitFor(() => expect(canvas.getByRole('status')).toHaveTextContent('Profile saved.'));
-  },
+  }),
 };

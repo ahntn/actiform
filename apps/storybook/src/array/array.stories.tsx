@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
+import { onRequest } from '../shared/on-request';
 import { OrderForm } from './order-form';
 
 const meta = {
@@ -14,7 +15,7 @@ type Story = StoryObj<typeof meta>;
 
 /** Every operation here is done with the keyboard alone. */
 export const OrderLines: Story = {
-  play: async (context) => {
+  play: onRequest(async (context) => {
     const { canvas } = context;
     const line = (position: number) =>
       within(canvas.getByRole('group', { name: `Line ${String(position)}` }));
@@ -48,16 +49,16 @@ export const OrderLines: Story = {
     const add = canvas.getByRole('button', { name: 'Add line' });
     await waitFor(() => expect(add).toHaveFocus());
     await waitFor(() => expect(add).toHaveAccessibleDescription('Add at least one line.'));
-  },
+  }),
 };
 
 export const SubmitWithoutLines: Story = {
-  play: async (context) => {
+  play: onRequest(async (context) => {
     const { canvas } = context;
     await userEvent.type(canvas.getByLabelText('Order reference'), 'A-1');
     await userEvent.click(canvas.getByRole('button', { name: 'Remove line 1' }));
     await userEvent.click(canvas.getByRole('button', { name: 'Place order' }));
     // The invalid path names the array itself, which the add button stands for.
     await waitFor(() => expect(canvas.getByRole('button', { name: 'Add line' })).toHaveFocus());
-  },
+  }),
 };

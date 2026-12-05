@@ -1,14 +1,11 @@
 name: Release
 
-# Manual only: a published version can never be reused.
-# No npm token: npm trusts this workflow file in the `npm` environment (OIDC).
+# With pending changesets this opens a "Version Packages" pull request.
+# Merging that pull request publishes to npm.
+# No npm token: npm trusts this workflow file (OIDC).
 on:
-  workflow_dispatch:
-    inputs:
-      dry-run:
-        description: Check and list the package without publishing
-        type: boolean
-        default: true
+  push:
+    branches: [main]
 
 permissions:
   contents: read
@@ -16,13 +13,12 @@ permissions:
 concurrency: release
 
 jobs:
-  publish:
-    if: github.ref == 'refs/heads/main'
-    # Requires a reviewer's approval. The trusted publisher on npm names it.
-    environment: npm
+  release:
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      # Commits the version bump, then pushes the tag and GitHub release.
+      contents: write
+      pull-requests: write
       # Proves the workflow's identity to npm and signs the provenance statement.
       id-token: write
     env:
@@ -44,18 +40,8 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm --filter @actiform/storybook exec playwright install --with-deps chromium
       - run: pnpm test
-      - name: Pack
-        working-directory: packages/actiform
-        run: |
-          version=$(node -p "require('./package.json').version")
-          if [ "$version" = "0.0.0" ]; then
-            echo "Run 'pnpm changeset version' first." >&2
-            exit 1
-          fi
-          pnpm pack --pack-destination "$RUNNER_TEMP"
-          npm --version
-          tar -tzvf "$RUNNER_TEMP/actiform-$version.tgz"
-          echo "TARBALL=$RUNNER_TEMP/actiform-$version.tgz" >> "$GITHUB_ENV"
-      - name: Publish
-        if: ${{ !inputs.dry-run }}
-        run: npm publish "$TARBALL" --provenance --access public
+      - uses: changesets/action@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
+        with:
+          publish-script: pnpm release
+        env:
+          NPM_CONFIG_PROVENANCE: 'true'

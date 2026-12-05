@@ -28,6 +28,7 @@
     "format": "prettier --write .",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
+    "release": "pnpm build && changeset publish",
     "bench": "pnpm --filter actiform bench",
     "bench:react": "pnpm --filter actiform bench:react",
     "build:storybook": "pnpm --filter @actiform/storybook build:storybook",

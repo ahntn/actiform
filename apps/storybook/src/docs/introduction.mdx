@@ -4,4 +4,26 @@ import { Meta } from '@storybook/addon-docs/blocks';
 
 # actiform
 
-A headless form engine with one actor per field. This is a portfolio project.
+A headless form engine built on XState, with React bindings. Every field is its own actor, so a
+component subscribes only to the field it shows.
+
+This is a portfolio project under the MIT licence. All data in these pages is invented, and the
+"server" is a timer in your browser.
+
+## The pages
+
+- **Login:** validation, focus after submit and server errors.
+- **Nested:** objects inside objects, and one field checked against another.
+- **Array:** rows added, moved and removed by keyboard.
+- **Async validation:** a debounced lookup, and a submit you can cancel.
+- **Large form:** which fields render when you type.
+
+## What these forms are
+
+The inputs, labels and buttons here are example code, not part of the package. actiform ships no UI
+components. The stories import only `actiform`, `actiform/react` and `actiform/zod`.
+
+## Performance
+
+These pages publish no timings. Measured results, with the machine and conditions, are in
+`packages/actiform/bench/results` in the repository.

@@ -1,0 +1,25 @@
+import { Canvas, Meta, Source } from '@storybook/addon-docs/blocks';
+
+import * as Stories from './array.stories';
+import component from './order-lines.tsx?raw';
+import definition from './definition.ts?raw';
+
+<Meta of={Stories} />
+
+# Array
+
+<Canvas of={Stories.OrderLines} />
+
+## Try this
+
+- Add a line and give it a price. The line total follows.
+- Move and remove lines with the keyboard, and watch where focus lands.
+- Remove every line. The array has its own error.
+
+## Code
+
+Each row has a uid, used as the React key, so a moved row keeps its values and state.
+
+<Source code={definition} language="ts" />
+
+<Source code={component} language="tsx" />

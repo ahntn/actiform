@@ -1,0 +1,24 @@
+import { Canvas, Meta, Source } from '@storybook/addon-docs/blocks';
+
+import * as Stories from './nested.stories';
+import component from './profile-form.tsx?raw';
+import definition from './definition.ts?raw';
+
+<Meta of={Stories} />
+
+# Nested
+
+<Canvas of={Stories.Profile} />
+
+## Try this
+
+- Fill only the display name and save. Focus moves two objects deep, to the street.
+- Confirm a password, then change the first one. The confirmation is checked again.
+
+## Code
+
+Components receive nodes from the layer above. `dependsOn` links the confirmation to the password.
+
+<Source code={definition} language="ts" />
+
+<Source code={component} language="tsx" />

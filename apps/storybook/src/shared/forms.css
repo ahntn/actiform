@@ -5,6 +5,31 @@
   --af-border: #737b87;
   --af-accent: #1f5fbf;
   --af-error: #a8231c;
+  --af-on-accent: #ffffff;
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --af-text: #e7e9ed;
+    --af-muted: #a9b0bb;
+    --af-surface: #16181c;
+    --af-border: #737b87;
+    --af-accent: #8ab4f8;
+    --af-error: #ff9d94;
+    --af-on-accent: #10131a;
+  }
+}
+
+body.sb-show-main {
+  color: var(--af-text);
+  background: var(--af-surface);
+}
+
+.af-form ::selection,
+.af-panel ::selection {
+  color: var(--af-on-accent);
+  background: var(--af-accent);
 }
 
 .af-form,
@@ -50,6 +75,18 @@
   color: inherit;
   background: var(--af-surface);
   font: inherit;
+  font-variant-numeric: tabular-nums;
+  caret-color: var(--af-accent);
+}
+
+.af-field input[readonly] {
+  border-style: dashed;
+}
+
+.af-field input:disabled,
+.af-form button:disabled {
+  opacity: 0.6;
+  cursor: default;
 }
 
 .af-field input[aria-invalid='true'] {
@@ -93,8 +130,14 @@
   cursor: pointer;
 }
 
+.af-form button:hover,
+.af-panel button:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
 .af-form button[type='submit'] {
-  color: #ffffff;
+  color: var(--af-on-accent);
   background: var(--af-accent);
 }
 

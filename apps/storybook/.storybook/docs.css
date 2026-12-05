@@ -1,0 +1,26 @@
+/* A reference page: one column, a readable measure, little decoration. */
+.sbdocs.sbdocs-content {
+  max-width: 46rem;
+}
+
+.sbdocs-content :is(p, li) {
+  max-width: 70ch;
+  line-height: 1.65;
+}
+
+.sbdocs-content :is(h1, h2, h3) {
+  text-wrap: balance;
+}
+
+.sbdocs-content h2 {
+  margin-top: 3rem;
+}
+
+.sbdocs-content a {
+  text-underline-offset: 0.2em;
+}
+
+.sbdocs-content :focus-visible {
+  outline: 3px solid var(--af-accent);
+  outline-offset: 2px;
+}

@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/ahntn/actiform/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ahntn/actiform/actions/workflows/ci.yml)
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](https://github.com/ahntn/actiform/blob/main/LICENSE)
+[![Sponsor](https://img.shields.io/github/sponsors/ahntn)](https://github.com/sponsors/ahntn)
 
 A headless form engine built on XState, with one actor per field.
 
@@ -234,6 +235,11 @@ A keystroke stays flat as the form grows. Mount, row operations and submit grow 
 
 See the [full results](https://github.com/ahntn/actiform/blob/main/packages/actiform/bench/results/0.1.0.md) and the
 [known limits](https://github.com/ahntn/actiform#known-limits).
+
+## Support
+
+actiform is free and MIT-licensed. If it is useful to you, please consider
+[sponsoring on GitHub](https://github.com/sponsors/ahntn).
 
 ## Licence
 

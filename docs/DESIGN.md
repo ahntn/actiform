@@ -305,7 +305,8 @@ The form lives outside React, so components only look up actors and subscribe to
 - **Versions:** Changesets, one package and one changelog, starting at 0.1.0. While the version is 0.x the API may change.
 - **Version step:** `pnpm changeset version` is run by hand in a pull request, so CI needs no write access.
 - **Publishing:** a manual workflow on `main`, dry run by default, in an environment that needs approval. It publishes with provenance.
-- **Credentials:** npm cannot set up a trusted publisher for a package that does not exist, so the first version uses a short-lived token. Later versions use trusted publishing. A new trusted publisher expires unless it publishes within two days, so add it just before a release.
+- **Credentials:** no npm token is stored anywhere. npm cannot set up a trusted publisher for a package that does not exist, so the first version is published by hand with the maintainer's own login and has no provenance. Later versions use trusted publishing from the workflow. A new trusted publisher expires unless it publishes within two days, so add it just before a release.
+- **Node:** `.nvmrc` names the version used for development, releases and the Storybook deploy. CI also runs the oldest supported version.
 - **Storybook:** deployed to GitHub Pages by a manual workflow.
 
 ## Spike evidence

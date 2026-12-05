@@ -9,7 +9,14 @@
     "react",
     "headless",
     "validation",
-    "state-machine"
+    "state-machine",
+    "form-validation",
+    "form-state",
+    "state-management",
+    "react-hooks",
+    "statechart",
+    "zod",
+    "typescript"
   ],
   "author": "Anh Tuan Nguyen",
   "homepage": "https://ahntn.github.io/actiform/",

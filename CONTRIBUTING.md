@@ -29,32 +29,16 @@ pnpm check:pkg
 
 For maintainers. A published version can never be reused.
 
-1. Run `pnpm changeset version` and merge the result through a pull request.
-2. Run the Release workflow on `main` as a dry run and check the listed files.
-3. Run it again with dry run off, then approve the `npm` environment.
+1. Merge changes with their changesets into `main`.
+2. The Release workflow opens a "Version Packages" pull request. Check the version and changelog.
+   CI does not start by itself on this pull request; close and reopen it to run the checks.
+3. Merge it. The workflow publishes to npm, tags the commit and creates a GitHub release.
 
-The workflow uses npm trusted publishing, so there is no token. A new trusted publisher expires
-unless it publishes within two days.
+Setup, once:
 
-### First release only
+- GitHub, Settings, Actions, General: allow Actions to create and approve pull requests.
+- npmjs.com, package settings: add a trusted publisher with repository `ahntn/actiform`, workflow
+  `release.yml`, no environment, and "Allow npm publish" ticked. It expires unless it publishes
+  within two days, so add it just before merging a version pull request.
 
-npm cannot trust a workflow for a package that does not exist, so version 0.1.0 is published by
-hand, from a clean and up to date `main`. It has no provenance statement.
-
-```bash
-nvm use
-pnpm install --frozen-lockfile
-pnpm build
-pnpm check:pkg
-pnpm lint
-pnpm typecheck
-pnpm test
-cd packages/actiform
-pnpm pack          # check the listed files
-npm login
-npm publish ./actiform-0.1.0.tgz --access public
-```
-
-Then add the trusted publisher in the package settings on npmjs.com, just before the next release:
-repository `ahntn/actiform`, workflow `release.yml`, environment `npm`, with "Allow npm publish"
-ticked.
+Version 0.1.0 was published by hand and has no provenance statement.

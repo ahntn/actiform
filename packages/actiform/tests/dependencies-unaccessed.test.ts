@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { array, createForm, field, getField, object } from '../src/core/index';
+import { array, createForm, field, object } from '../src/core/index';
 import { tick } from './helpers/tick';
 
 const copy = (values: [number]) => values[0];

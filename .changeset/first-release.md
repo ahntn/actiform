@@ -1,5 +1,0 @@
----
-'actiform': minor
----
-
-First release.

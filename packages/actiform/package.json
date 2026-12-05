@@ -1,6 +1,6 @@
 {
   "name": "actiform",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Headless XState form engine with one actor per field. A portfolio project.",
   "keywords": [
     "form",

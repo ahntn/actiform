@@ -16,7 +16,7 @@ It is a portfolio project under the MIT licence. The README will say so plainly 
 - Declared dependencies between fields
 - A form root with a submit lifecycle
 - React bindings
-- An optional Zod validator adapter as a sub-export (proposed, not yet discussed)
+- An optional Zod validator adapter as a sub-export
 
 **Out of scope**
 
@@ -67,6 +67,7 @@ The base field machine is one shared XState definition, with per-field behaviour
 | `reset` / `hydrate` | Restore the default, or replace default and current together. Neither validates. |
 | `setError` / `clearError` | Errors from outside, such as a server response. |
 | `dependency.changed` / `dependency.removed` | Sent by the form when a declared dependency changes or disappears. |
+| `cancel` | Aborts a running check and leaves the value unchecked, so blur or submit runs it again. |
 | `mount` | Sent once, when the actor first starts. |
 
 **When validation runs**
@@ -86,12 +87,12 @@ The base field machine is one shared XState definition, with per-field behaviour
 - A new keystroke cancels a running check, and a result for an old value is dropped.
 - Debounce belongs to the on-change mode only.
 - `dirty` compares the in-flight value with the default, using the comparer.
-- Errors are stored by source (sync, async, external, and updater, comparer or reaction for a user function that threw). External errors clear when the user edits the field, or when `set` or a reaction changes the value.
+- Errors are stored by source (sync, async, external, and updater, comparer or reaction for a user function that threw). External errors clear when the user edits the field, when `set` or a reaction changes the value, or when the form accepts a new submit.
 - Sync and async errors from the previous value stay until the next check starts, to avoid flicker.
 - A throwing user function never stops the actor. Its message is stored and current does not move until the function next succeeds. A throwing updater leaves the raw input in-flight; on `hydrate` it leaves all three values unchanged.
 - The updater also runs on `hydrate`, so it must accept its own output. The default value does not pass through it.
 - Snapshots are serialisable, but restoring one is not supported: it would not reconnect the field's config.
-- While the form is validating or submitting, the field ignores `change`, `set` and `blur`. It reads a shared lock flag, so locking is O(1).
+- While the form is validating or submitting, the field ignores `change`, `set`, `blur`, `reset`, `hydrate` and `cancel`. `validate`, `setError` and `clearError` still work. It reads a shared lock flag, so locking is O(1).
 - The initial current value is the default, trusted without validation.
 
 **Functions the user provides**
@@ -164,6 +165,11 @@ Objects and arrays are aggregates: they own children, summarise them with counte
 - Has no in-flight, current or default value of its own. `set`, `hydrate` and `reset` fan out to children by key, and each child applies its own updater and comparer.
 - Unknown keys in `set` or `hydrate` are ignored, and keys that are left out stay as they are.
 
+**External errors on objects and arrays**
+
+- Objects and arrays take `setError` and `clearError` too, because a server error path may point at one. The error counts towards `invalid`.
+- `validate` keeps it. A commit below, a row operation, `reset`, `hydrate` or a new submit clears it.
+
 **Validators on objects and arrays**
 
 - An optional validator checks the composed value, with an optional async one after it. An array can use it for rules such as "at least one row".
@@ -178,7 +184,7 @@ Objects and arrays are aggregates: they own children, summarise them with counte
 - `set` works by index: existing rows keep their uids and rows are added or removed at the tail.
 - `hydrate`, `replace` and `reset` make new rows with new uids. `hydrate` also sets a new baseline, `reset` restores the baseline and `replace` keeps it.
 - An array is dirty when rows were added, removed or reordered, or a row is dirty.
-- While the form is locked, `set` and the row operations are ignored.
+- While the form is locked, `set`, `reset`, `hydrate` and the row operations are ignored.
 - All rows share one template. If rows differ, model them as an object and let the UI choose what to show.
 - `set` on a row goes to that row's actor and never remounts it.
 
@@ -217,23 +223,46 @@ The form root is an object plus a submit lifecycle, and the app decides what hap
 
 | Step | What happens |
 | --- | --- |
-| 1. Flush and validate | Pending in-flight values are committed as if every field had blurred, and every field and object validator runs. `validate` does not restart a running check, so the root waits until nothing is checking, including chained dependency updates. |
-| 2. Gate | If anything is invalid, status returns to `idle` and `submit()` resolves `'invalid'`. The form exposes the first invalid path. |
-| 3. Submit | The handler receives the composed current values, which are all validated, plus an abort signal. |
-| 4. Outcome | Success sets status `success`. A thrown error sets status `error` with a form-level error. Field errors returned by the server are mapped by absolute path onto the fields as external errors. |
+| 1. Flush and validate | External errors from earlier are cleared. Every declared field in the existing rows, and every object and array validator, is sent `validate`, which commits an edit still in its debounce. Fields are not marked touched. |
+| 2. Settle | The root waits until nothing is queued and nothing is checking, including chained dependency updates. |
+| 3. Gate | If anything is invalid, status returns to `idle` and the result is `'invalid'`. The form exposes the first invalid path. |
+| 4. Submit | The handler receives the composed current values, which are all validated, plus an abort signal. |
+| 5. Outcome | Success sets status `success`. A thrown error sets status `error` with a form-level error. |
 
-Statuses are `idle`, `validating`, `submitting`, `success` and `error`.
+`submit(handler)` resolves `'success'`, `'invalid'`, `'error'` or `'cancelled'`, and never rejects.
+
+Statuses are `idle`, `validating`, `submitting`, `success` and `error`. `form.submission` gives the status, attempt count, first invalid path and form-level error as one serialisable snapshot with its own `subscribe`.
 
 **Rules**
 
-- The form is locked during `validating` and `submitting`. Fields ignore user changes, code-set values and blur, and read one shared lock flag. Reactions triggered by the flush are internal and are let through.
-- `cancel()` aborts running checks and the handler, unlocks and returns to `idle`. `reset` and `hydrate` also cancel and unlock.
+- The form owns the lock, which is on during `validating` and `submitting`. Reactions are internal and are let through.
+- `cancel()` aborts the handler and all running checks, including ones the user started, unlocks and returns to `idle`. It does nothing when no submit is running. The form's `reset`, `hydrate` and `destroy` also cancel.
 - A `submit` while validating or submitting is ignored and returns the same promise.
-- A server error path that does not exist becomes a form-level error.
+- A handler reports server errors by throwing `SubmitError({ fields, form })`. Field errors are mapped by absolute path as external errors. A path that leads nowhere, including `''`, adds its message to the form-level error, joined with `; `.
+- The first invalid path follows definition and row order. An invalid child wins over its parent's own error, and `''` means the form itself. It is set at the gate and after server errors, and is not kept live.
+- A dependency loop found while submit creates fields sets status `error` with the loop message. The handler is not called.
 - After success the library does nothing. The app can keep the values, call `hydrate(saved)` to make saved data the new default, or call `reset`.
-- The first change after success or error returns the status to `idle` (assumed, to confirm).
-- The root keeps a submit attempt count so the UI can show errors only after the first attempt.
-- The root summary gives `isValid`, `isDirty` and `isChecking` from the same counters.
+- After `success` or `error`, a user change, a code `set` or a row operation returns the status to `idle` and drops the form-level error. Reactions and blur do not.
+- The root keeps a submit attempt count so the UI can show errors only after the first attempt. The form's `reset` and `hydrate` set it to 0.
+- `getSummary()` gives `isValid`, `isDirty` and `isChecking` from the same counters.
+
+**Queued work**
+
+Child flags, dependency batches and aggregate validator runs each start in a microtask. Between two of them every flag can look settled while more is on the way, so the form counts the microtasks it has queued and submit gates only when the count is zero. This needs no timers.
+
+**Known limits**
+
+- A cancelled object or array check leaves no unchecked mark, so the node can look valid until the next commit or submit.
+- A dependency update already queued when `cancel` is called still runs.
+
+## Zod adapter
+
+`actiform/zod` turns a schema into a validator function, so core knows nothing about Zod.
+
+- `zodValidator(schema)` is for `validate`, and `zodAsyncValidator(schema)` for `validateAsync`. Both work on fields, objects and arrays.
+- The error is the first issue's message.
+- Only the verdict is used. Transforms and coercion do not change the value, so parsing belongs in the updater.
+- Zod takes no abort signal. A check for a replaced value finishes and its result is dropped.
 
 ## React bindings
 
@@ -283,9 +312,7 @@ The riskiest unmeasured assumption is the real field machine's cost.
 | Typed path size | Measured, see below. `getField` checks a path but does not autocomplete it | Check editor responsiveness |
 | Array operations | Reorder, insert and remove are unbenchmarked | Add to the milestone 4 benchmark |
 | Dependencies at scale | Unbenchmarked | Add a chain of dependents to the benchmark |
-| Zod adapter | Shape not discussed | Propose in milestone 3 |
 | MCP description | Only "state stays serialisable" | Design when the MCP package starts |
-| First change after success resets status | Assumed | Confirm |
 | `vitest-axe` | Version 0.1.0, last published January 2025 | Check it works with Vitest 5 |
 | `tsdown` | Pre-1.0 at 0.23.7 | Pin the exact version |
 | TypeScript | 7.0 has no compiler API until 7.1, and typescript-eslint requires below 6.1 | Pin 6.0.3 |

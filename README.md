@@ -10,8 +10,7 @@ is its own actor, so a component subscribes only to the field it shows.
 It is for large or dynamic React forms where a field's state should survive its component being
 unmounted. The same engine runs without React.
 
-**This is a personal portfolio project.** It makes no claim of production use. The API may change
-while the version is 0.x.
+The API may change while the version is 0.x.
 
 [Storybook](https://ahntn.github.io/actiform/) · [Package](packages/actiform/README.md) ·
 [Design](docs/DESIGN.md) · [Changelog](packages/actiform/CHANGELOG.md)

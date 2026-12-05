@@ -2,12 +2,12 @@
 
 Headless, XState-based form engine with React bindings. One actor per field, so typing in one field of a large nested form costs the same as in a small one.
 
-Portfolio project, MIT licence, published to npm as `actiform`. Repo: github.com/ahntn/actiform. Design: `docs/DESIGN.md` (read it before changing behaviour).
+Public library, MIT licence, published to npm as `actiform`. Repo: github.com/ahntn/actiform. Design: `docs/DESIGN.md` (read it before changing behaviour).
 
 ## Rules that never bend
 
 1. **Clean-room.** Everything is designed from scratch. No code, screenshots, schemas, naming or examples from any employer or client, and never mention them in code, docs, commits or tests.
-2. **Honest README.** Say plainly this is a portfolio project. No claims of production use, users or metrics that don't exist. Any performance number must come from a benchmark in this repo, reported with machine and conditions.
+2. **Honest README.** No claims of production use, users or metrics that don't exist. Any performance number must come from a benchmark in this repo, reported with machine and conditions.
 3. **The owner must be able to explain every file.** Readable code, short comments that explain *why*, small commits (one concern each), no clever abstractions without a reason written down in `docs/DESIGN.md`.
 4. **Stop after each milestone** with tests green, show what changed, and wait for review. Do not start the next milestone unprompted.
 5. **Ask before adding a dependency** that is not in the planned pins below.

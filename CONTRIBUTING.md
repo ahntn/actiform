@@ -1,7 +1,6 @@
 # Contributing
 
-actiform is a personal portfolio project. Issues are welcome. Please open one before a pull
-request, so that no work is wasted.
+Issues are welcome. Please open one before a pull request, so that no work is wasted.
 
 ## Setup
 

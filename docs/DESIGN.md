@@ -48,7 +48,7 @@ The form root is an object with a submit lifecycle added.
 
 **Rules that hold everywhere**
 
-- Paths are absolute and dotted, such as `items.2.qty`. An index is resolved to an actor when you call or link, and links are then held by actor, so reordering rows never breaks them.
+- Paths are dotted, and absolute unless declared with `path()` or `row()`, such as `items.2.qty`. An index is resolved to an actor when you call or link, and links are then held by actor, so reordering rows never breaks them.
 - The form lives outside component lifecycles. A field counts for as long as its actor exists, and only an explicit remove deletes it.
 - Objects and arrays hold counters (invalid, checking, dirty, touched, pending), not copies of child values, so a keystroke costs the parent O(1).
 
@@ -116,13 +116,20 @@ These live in the field's config, not in its state, so snapshots stay serialisab
 
 A field declares what it depends on, and the form wires the links, because only the form sees the whole graph.
 
-- **Declared on the dependent:** a field lists absolute paths in `dependsOn`. A field with no reaction function can still depend on others, for cross-field validation such as a confirm-password field.
-- **What triggers it:** a dependency's current value changes, which means a validated change. Dependents never see unvalidated values.
+- **Declared on the dependent:** a field lists paths in `dependsOn`. A field with no reaction function can still depend on others, for cross-field validation such as a confirm-password field.
+- **Paths:** a plain string is absolute. Inside the function form, `path('qty')` starts beside the field and `row('qty')` at the nearest array row. Keys cannot contain a dot.
+- **Types:** `path<number>('qty')` declares the dependency's type. It is an assertion, not a check against the target, because a field is typed before the object around it exists.
+- **Targets:** a field, an object or an array. An object or array value is composed when read, which costs O(n) in forms that use it.
+- **What triggers it:** a dependency's current value changes, compared with `Object.is`. For an object or array, any commit below it or any row operation counts. Dependents never see unvalidated values.
 - **Reaction:** a user function that takes the dependency values and the field's current value, and returns the new value or `KEEP`. The result enters as a code-set value and validates immediately.
+- **No reaction** when the field is created, or on `reset` and `hydrate`: defaults and saved data are not overwritten.
 - **Revalidation:** a dependency change revalidates the field by default, but only if it has been validated before. This keeps pristine fields from showing errors early. An edit that has not been checked yet is left to blur or the debounce.
-- **Wiring by the form:** the form rejects loops when fields are registered, batches several changes in one tick into one reaction run, and removes a field's links when the field is removed.
-- **Removed dependency:** the dependent drops the link, receives `dependency.removed` and revalidates under the same rule.
-- **Registration:** a dependent starts its dependencies' actors when it registers, so it never reads a missing field. An unknown path is an error in development.
+- **Batching:** changes made in one tick are delivered in a microtask, so dependents update just after `send` returns.
+- **Loops:** `createForm` rejects unknown paths and the loops that are certain from the definition. A path with a row index is left out of that check, since row 2 may depend on row 1, so those loops are rejected when the fields are created. After one, the form links no further dependent fields.
+- **Missing row:** a path to a row that does not exist yet is valid, and links when the row appears.
+- **Removed row:** the dependent drops the link, receives `dependency.removed` and revalidates under the same rule. The link does not move to the row that shifts into that index.
+- **Replaced by `reset` or `hydrate`:** the link reconnects to the new row at the same index, or waits for one. This includes a link dropped earlier by removing a row from the array being restored. No reaction runs.
+- **Registration:** a dependent creates its dependencies' actors when it is wired, so it never reads a field that exists in the definition but has no actor.
 - **Reading values:** values are read from the dependency actors when needed and never copied into the dependent, so there is no stale copy.
 
 If a reaction fires while the user has a pending edit in the dependent, the reaction wins and cancels the edit.
@@ -131,18 +138,47 @@ If a reaction fires while the user has a pending edit in the dependent, the reac
 
 Objects and arrays are aggregates: they own children, summarise them with counters, and compute their value only when it is read.
 
+**Nodes, creation and ownership**
+
+- Every field, object and array is reached through a node: a small handle around one XState actor, with `send`, `getValue`, `getSnapshot`, `getFlags` and `subscribe`. `createForm` returns the root object's node, which also has `destroy`.
+- Actors are created on first access. A node that does not exist yet contributes its definition default, or the value hydrated into its parent, to composed values. Reading such a value runs the field's updater on hydrated data, and an updater that throws shows no error until the field is created.
+- `validate` creates every declared field in the existing rows, so nothing goes unchecked for being unseen.
+- A parent creates its children with `createActor` and holds them outside its context, not with XState `spawn`: config must be registered before a child starts, and snapshots must not contain children. Context holds counters, errors and row uids.
+
+**Flags and propagation**
+
+| Flag | A field has it when |
+| --- | --- |
+| `invalid` | Any error is set, including external, updater, comparer and reaction errors |
+| `checking` | A validation is running |
+| `dirty` | The in-flight value differs from the default |
+| `touched` | It has been blurred |
+| `pending` | An edit has not been checked yet, including during the debounce |
+
+- A child's flag change adjusts the parent's counters by one, and propagation stops at the first parent whose flag does not flip.
+- A new child's flags reach its parent one microtask later, so creating a child during a render does not update its parent.
+- A committed value sends a separate notice all the way to the root, costing O(depth), so that validators and dependencies above hear of it even when no flag flips.
+
 **Object**
 
 - Has no in-flight, current or default value of its own. `set`, `hydrate` and `reset` fan out to children by key, and each child applies its own updater and comparer.
-- A child's transition adjusts the parent's counters by one, and propagation stops at the first parent whose flag does not flip.
-- An optional object validator checks the composed value. It waits until no child is checking, collapses several commits in one tick into one run, and aborts an older async run when a newer commit arrives. Its error is stored separately from the children's.
-- `set` or `hydrate` with an unknown key is ignored, unless the `autoSpawn` option is on. It defaults to false.
+- Unknown keys in `set` or `hydrate` are ignored, and keys that are left out stay as they are.
+
+**Validators on objects and arrays**
+
+- An optional validator checks the composed value, with an optional async one after it. An array can use it for rules such as "at least one row".
+- It runs after a commit below or a row operation, and on `validate`. `reset` and `hydrate` clear its error without running it.
+- It waits until no child is checking, collapses several commits in one tick into one run, and aborts an older async run when a newer commit arrives. Its error is stored separately from the children's.
 
 **Array**
 
 - Every row gets a uid from a counter in the array (`r1`, `r2`, and so on). The uid is the actor's identity and the React key, and it is not part of submitted values.
 - The array holds an ordered list of uids and a map from uid to row actor. Reordering changes only the list, so no row loses state.
-- Operations: `append`, `prepend`, `insert`, `remove`, `move`, `swap` and `replace`. `hydrate` and `replace` swap the whole list, dropping all rows and creating new ones.
+- Operations: `append`, `prepend`, `insert`, `remove`, `move`, `swap` and `replace`. A value given to an inserted or replacing row is that row's default.
+- `set` works by index: existing rows keep their uids and rows are added or removed at the tail.
+- `hydrate`, `replace` and `reset` make new rows with new uids. `hydrate` also sets a new baseline, `reset` restores the baseline and `replace` keeps it.
+- An array is dirty when rows were added, removed or reordered, or a row is dirty.
+- While the form is locked, `set` and the row operations are ignored.
 - All rows share one template. If rows differ, model them as an object and let the UI choose what to show.
 - `set` on a row goes to that row's actor and never remounts it.
 
@@ -164,7 +200,7 @@ const form = createForm(
         price: field({ default: 0, updater: toNumber }),
         total: field({
           default: 0,
-          dependsOn: ({ path }) => [path('qty'), path('price')],
+          dependsOn: ({ path }) => [path<number>('qty'), path<number>('price')],
           react: ([qty, price]) => qty * price,
         }),
       }),
@@ -173,7 +209,7 @@ const form = createForm(
 )
 ```
 
-Inside a row template, `path('qty')` expands to the row's own absolute path, such as `items.2.qty`, when the row is created. Value and path types come from the builders. Because rows share one template, the type's size depends on the template and not on the number of rows.
+Inside a row template, `path('qty')` means the `qty` beside the field in the same row. Value and path types come from the builders. Because rows share one template, the type's size depends on the template and not on the number of rows.
 
 ## Form root
 
@@ -203,11 +239,11 @@ Statuses are `idle`, `validating`, `submitting`, `success` and `error`.
 
 The form lives outside React, so components only look up actors and subscribe to them. Mounting or unmounting a component never creates or destroys state.
 
-- **Getting actors:** a component receives its actor from the layer above, for example `form.child('address')` and then `address.child('city')`. Arrays expose their rows as a list of `{ uid, actor }`, rendered with `key={uid}`. A utility `getField(form, 'items.2.qty')` looks up an actor by absolute path when hierarchy is inconvenient.
-- **No context required:** hooks take an actor as an argument, such as `useField(actor)`. Developers can add their own context.
-- **Subscribing:** a hook subscribes to one actor through `useSyncExternalStore`, with a selector to choose the in-flight value, the current value, the error or any mix. A component re-renders only when its selection changes.
-- **Fields in the definition:** `child()` is get-or-create. It spawns the actor on first access and returns the same one afterwards. Being idempotent, it is safe to call during render, and unmount never tears it down.
-- **Fields that may not exist:** array rows not yet created, a row removed while its component is still on screen, or a path with no field. `getField` returns `undefined`, and the hook returns a binding that says the field is missing. The component re-renders when its parent's structure changes, such as a row being added. Types promise a real field when the path is fixed in the definition.
+- **Getting nodes:** a component receives its node from the layer above, for example `form.child('address')` and then `address.child('city')`. Arrays expose their rows through `rows()` as a list of `{ uid, node }`, rendered with `key={uid}`. A utility `getField(form, 'items.2.qty')` looks up a node by absolute path when hierarchy is inconvenient.
+- **No context required:** hooks take a node as an argument, such as `useField(node)`. Developers can add their own context.
+- **Subscribing:** a hook subscribes to one node through `useSyncExternalStore`, with a selector to choose the in-flight value, the current value, the error or any mix. A component re-renders only when its selection changes.
+- **Fields in the definition:** `child()` is get-or-create. It creates the actor on first access and returns the same one afterwards. Being idempotent, it is safe to call during render, and unmount never tears it down.
+- **Fields that may not exist:** array rows not yet created, a row removed while its component is still on screen, or a path with no field. `getField` returns `undefined` (a declared field that has no actor yet is created), and the hook returns a binding that says the field is missing. The component re-renders when its parent's structure changes, such as a row being added. `child(key)` on an object is typed as always present; `getField` and array `child(index)` include `undefined`.
 - **StrictMode:** the `mount` validation event fires when the actor starts, not when a component mounts, so a double mount does not validate twice.
 - **Form lifetime:** an optional `useForm(definition)` creates the form once and delays destruction so StrictMode does not kill it. It is a convenience, and the default is a form owned by the app.
 
@@ -239,12 +275,12 @@ In React with jsdom at 5,000 fields, every design re-rendered exactly one field 
 
 ## Open questions and risks
 
-The riskiest unmeasured assumptions are the real field machine's cost and the compile-time cost of typed paths.
+The riskiest unmeasured assumption is the real field machine's cost.
 
 | Item | Status | Next step |
 | --- | --- | --- |
 | Real field machine cost | The spike machine is small, and about 4 KB per field was measured | Re-measure with async validation and debounce |
-| Typed path size | Unmeasured | Test a definition with about 1,000 declared fields |
+| Typed path size | Measured, see below. `getField` checks a path but does not autocomplete it | Check editor responsiveness |
 | Array operations | Reorder, insert and remove are unbenchmarked | Add to the milestone 4 benchmark |
 | Dependencies at scale | Unbenchmarked | Add a chain of dependents to the benchmark |
 | Zod adapter | Shape not discussed | Propose in milestone 3 |
@@ -253,6 +289,18 @@ The riskiest unmeasured assumptions are the real field machine's cost and the co
 | `vitest-axe` | Version 0.1.0, last published January 2025 | Check it works with Vitest 5 |
 | `tsdown` | Pre-1.0 at 0.23.7 | Pin the exact version |
 | TypeScript | 7.0 has no compiler API until 7.1, and typescript-eslint requires below 6.1 | Pin 6.0.3 |
+
+**Type cost of about 1,000 declared fields** (`pnpm --filter actiform bench:types`; Apple M4 Pro, Node 24.22.2, TypeScript 6.0.3, median of 5; `tsc` only):
+
+| Case | Check (s) | Total (s) | Instantiations |
+| --- | --- | --- | --- |
+| Import only | 0.00 | 0.11 | 0 |
+| 20 objects of 50 fields | 0.07 | 0.19 | 5,791 |
+| Same, plus 1,000 `getField` calls | 0.19 | 0.31 | 85,045 |
+| Flat, 1,000 keys | 0.07 | 0.18 | 5,651 |
+| 20 arrays of 50-field rows | 0.08 | 0.20 | 7,960 |
+| 1,000 fields, 200 reactions | 0.11 | 0.23 | 8,289 |
+| Exported form, declarations | 0.07 | 0.21 | 5,789 |
 
 ## Milestones
 

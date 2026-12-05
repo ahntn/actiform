@@ -2,6 +2,20 @@
   "name": "actiform",
   "version": "0.0.0",
   "description": "Headless XState form engine with one actor per field. A portfolio project.",
+  "keywords": [
+    "form",
+    "forms",
+    "xstate",
+    "react",
+    "headless",
+    "validation",
+    "state-machine"
+  ],
+  "author": "Anh Tuan Nguyen",
+  "homepage": "https://github.com/ahntn/actiform#readme",
+  "bugs": {
+    "url": "https://github.com/ahntn/actiform/issues"
+  },
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -14,7 +28,8 @@
     "node": ">=22.18"
   },
   "files": [
-    "dist"
+    "dist",
+    "CHANGELOG.md"
   ],
   "main": "./dist/index.cjs",
   "types": "./dist/index.d.cts",

@@ -295,6 +295,7 @@ The form lives outside React, so components only look up actors and subscribe to
 
 - **Story tests:** every story runs in Chromium through `@storybook/addon-vitest`, and an axe violation fails it. A real browser is needed because jsdom does not reproduce the focus loss of a disabled fieldset. This replaces the planned `vitest-axe`.
 - **StrictMode:** the framework's `strictMode` option does not reach story tests, and a nested `<StrictMode>` did not run effects twice. `.storybook/vitest.setup.ts` sets the global the renderer reads. It is a Storybook internal, so check it on each upgrade.
+- **Play on request:** the deployed build sets `STORYBOOK_AUTOPLAY=off`, so a play function runs only after **Reload story** or **Rerun**. Storybook has no setting for this, so `src/shared/on-request.ts` listens for the remount event. Check it on each upgrade.
 - **Focus:** elements are registered by node, not by path, because a path moves to another row on reorder.
 - **Numbers:** the large form shows render counts measured live, and no timings.
 - **Not covered:** screen reader testing, and axe in dark mode.

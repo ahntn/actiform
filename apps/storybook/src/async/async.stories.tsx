@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor } from 'storybook/test';
 
+import { onRequest } from '../shared/on-request';
 import { SignUpForm } from './sign-up-form';
 
 const meta = {
@@ -16,7 +17,7 @@ type Story = StoryObj<typeof meta>;
 const SLOW = { timeout: 3000 };
 
 export const Username: Story = {
-  play: async (context) => {
+  play: onRequest(async (context) => {
     const { canvas } = context;
     const username = canvas.getByLabelText('Username');
     const availability = canvas.getByRole('status', { name: 'Availability' });
@@ -31,12 +32,12 @@ export const Username: Story = {
     await userEvent.type(username, '{Backspace}');
     await waitFor(() => expect(username).toHaveAccessibleDescription(/That name is taken\./), SLOW);
     await expect(username).toHaveAttribute('aria-invalid', 'true');
-  },
+  }),
 };
 
 export const SlowSubmit: Story = {
   args: { submitMs: 60_000 },
-  play: async (context) => {
+  play: onRequest(async (context) => {
     const { canvas } = context;
     const username = canvas.getByLabelText('Username');
     const submit = canvas.getByRole('button', { name: 'Create account' });
@@ -51,5 +52,5 @@ export const SlowSubmit: Story = {
     await waitFor(() => expect(username).toBeEnabled());
     await waitFor(() => expect(canvas.getByText('Cancelled.')).toBeVisible());
     await waitFor(() => expect(submit).toHaveFocus());
-  },
+  }),
 };

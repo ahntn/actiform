@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor } from 'storybook/test';
 
+import { onRequest } from '../shared/on-request';
 import { LoginForm } from './login-form';
 import { LOCKED_EMAIL } from './sign-in';
 
@@ -14,7 +15,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {
-  play: async (context) => {
+  play: onRequest(async (context) => {
     const { canvas } = context;
     const email = canvas.getByLabelText('Email');
     const password = canvas.getByLabelText('Password');
@@ -30,11 +31,11 @@ export const Default: Story = {
     await waitFor(() => expect(canvas.getByRole('status')).toHaveTextContent('Signed in.'));
     // Enter was pressed in the password input, which the lock disabled for a moment.
     await expect(password).toHaveFocus();
-  },
+  }),
 };
 
 export const ServerError: Story = {
-  play: async (context) => {
+  play: onRequest(async (context) => {
     const { canvas } = context;
     const email = canvas.getByLabelText('Email');
 
@@ -47,5 +48,5 @@ export const ServerError: Story = {
     await userEvent.type(email, 'x');
     await waitFor(() => expect(canvas.queryByText('Sign-in failed.')).toBeNull());
     await expect(email).not.toHaveAccessibleDescription(/locked\./);
-  },
+  }),
 };

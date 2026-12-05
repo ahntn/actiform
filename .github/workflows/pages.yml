@@ -14,6 +14,8 @@ jobs:
     runs-on: ubuntu-latest
     env:
       STORYBOOK_DISABLE_TELEMETRY: '1'
+      # Visitors get an untouched form and run a story's test themselves.
+      STORYBOOK_AUTOPLAY: 'off'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1

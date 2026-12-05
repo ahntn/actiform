@@ -121,6 +121,7 @@ export const createArrayNode = (
       actor.send({ type: 'rows', uids, isBaseline: true });
       removed.forEach(store.drop);
       actor.send({ type: 'restore' });
+      env.graph.arrayRestored(node);
       env.graph.structureChanged();
     });
   };

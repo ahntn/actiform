@@ -5,6 +5,7 @@ import { hasValidationError } from './field-errors';
 import type { Flags } from './flags';
 import {
   announceCommit,
+  announceRestore,
   toListener,
   type FormEnv,
   type InternalNode,
@@ -45,6 +46,7 @@ export const createFieldNode = (
         env.graph.forget(node);
         actor.send(event);
       });
+      announceRestore(env, node);
       return;
     }
     const before: unknown = actor.getSnapshot().context.inFlight;

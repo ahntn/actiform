@@ -9,6 +9,7 @@ import { composeDefault, rowSeeds } from './defaults';
 import { isIndex } from './dependency-refs';
 import {
   announceCommit,
+  announceRestore,
   attachOrDiscard,
   isOrphan,
   trackFlags,
@@ -142,6 +143,7 @@ export const createArrayNode = (
       env.graph.arrayRestored(node);
       env.graph.structureChanged();
     });
+    announceRestore(env, node);
   };
 
   /** Row operations are ignored while the form is locked, and on a destroyed array. */

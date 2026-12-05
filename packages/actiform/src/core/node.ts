@@ -53,6 +53,8 @@ export type InternalAggregate = InternalNode & {
   createdChildren: () => [string, InternalNode][];
   /** A value somewhere below changed. */
   childCommitted: () => void;
+  /** A node somewhere below was reset or hydrated. */
+  restoredBelow: () => void;
 };
 
 export const toListener = (
@@ -93,6 +95,20 @@ export const isOrphan = (parent: InternalNode, child: InternalNode): boolean => 
     child.destroy();
   }
   return parent.isDestroyed;
+};
+
+/**
+ * Tells every ancestor's subscribers about a reset or hydrate. Why: a restore commits
+ * nothing, so a composed value shown above would otherwise go stale. Only the outermost
+ * restore announces itself.
+ */
+export const announceRestore = (env: FormEnv, node: InternalNode): void => {
+  if (env.isRestoring()) {
+    return;
+  }
+  for (let above = node.position.parent; above; above = above.position.parent) {
+    above.restoredBelow();
+  }
 };
 
 /** A node that cannot be wired is thrown away, so the next access fails the same way. */

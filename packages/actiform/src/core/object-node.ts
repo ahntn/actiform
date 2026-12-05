@@ -7,6 +7,7 @@ import {
 import type { AnyDef, ObjectDef } from './definition-types';
 import { composeDefault, isRecord, seedFor } from './defaults';
 import {
+  announceRestore,
   attachOrDiscard,
   isOrphan,
   trackFlags,
@@ -127,6 +128,7 @@ export const createObjectNode = (
       }
       actor.send({ type: 'restore' });
     });
+    announceRestore(env, node);
   };
 
   const node: ObjectInternal = {

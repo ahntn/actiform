@@ -19,6 +19,8 @@ export type AggregateContext = {
   errors: AggregateErrors;
   /** Row ids in order. Empty for objects. */
   uids: readonly string[];
+  /** Counts resets and hydrates made directly on something below. */
+  restoredBelow: number;
   /** The rows that dirty and reset compare against. */
   baselineUids: readonly string[];
 };
@@ -32,7 +34,8 @@ export type AggregateEvent =
   | { type: 'validate' }
   | { type: 'cancel' }
   | { type: 'run' }
-  | { type: 'restore' };
+  | { type: 'restore' }
+  | { type: 'restoredBelow' };
 
 type AggregateRuntime = { options: AggregateOptions<unknown>; getValue: () => unknown };
 
@@ -91,6 +94,7 @@ export const aggregateMachine = base.createMachine({
   context: (scope) => ({
     ...scope.input,
     baselineUids: scope.input.uids,
+    restoredBelow: 0,
     counts: { ...NO_COUNTS },
     errors: {},
   }),
@@ -129,6 +133,10 @@ export const aggregateMachine = base.createMachine({
     clearError: { actions: 'clearExternal' },
     validate: { guard: 'hasValidator', target: '.waiting' },
     cancel: { target: '.settled' },
+    // For subscribers only: the composed value changed, but nothing is checked.
+    restoredBelow: {
+      actions: base.assign({ restoredBelow: (scope) => scope.context.restoredBelow + 1 }),
+    },
     restore: { target: '.settled', actions: base.assign({ errors: {} }) },
   },
   states: {

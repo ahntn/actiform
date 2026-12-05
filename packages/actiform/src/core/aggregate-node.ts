@@ -7,6 +7,7 @@ import { announceCommit, toListener, type FormEnv, type InternalNode } from './n
 import type { AggregateCommand } from './node-types';
 
 type AggregateSpec = {
+  env: FormEnv;
   options: AggregateOptions<unknown>;
   uids: readonly string[];
   getValue: () => unknown;
@@ -14,7 +15,7 @@ type AggregateSpec = {
 
 /** The actor behind an object or array, with the parts the two kinds share. */
 export const createAggregateActor = (spec: AggregateSpec) => {
-  const { options, uids, getValue } = spec;
+  const { env, options, uids, getValue } = spec;
   const actor = createActor(aggregateMachine, {
     input: {
       uids,
@@ -27,7 +28,7 @@ export const createAggregateActor = (spec: AggregateSpec) => {
   actor.subscribe((snapshot) => {
     if (snapshot.matches('waiting') && !isScheduled) {
       isScheduled = true;
-      queueMicrotask(() => {
+      env.work.defer(() => {
         isScheduled = false;
         // The form may have been destroyed in the meantime.
         if (actor.getSnapshot().status === 'active') {

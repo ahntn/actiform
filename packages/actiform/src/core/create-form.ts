@@ -6,6 +6,7 @@ import { createFieldNode } from './field-node';
 import type { FormEnv } from './node';
 import type { FormNode } from './node-types';
 import { createObjectNode } from './object-node';
+import { createPendingWork } from './pending-work';
 
 export type FormOptions = {
   /** While true, user input, code-set values and array operations are ignored. */
@@ -15,8 +16,10 @@ export type FormOptions = {
 const createEnv = (options: FormOptions): FormEnv => {
   let depth = 0;
   const isRestoring = () => depth > 0;
+  const work = createPendingWork();
   const env: FormEnv = {
-    graph: createDependencyGraph(isRestoring),
+    work,
+    graph: createDependencyGraph(isRestoring, work.defer),
     isLocked: () => options.isLocked?.() ?? false,
     isRestoring,
     restore: (work) => {

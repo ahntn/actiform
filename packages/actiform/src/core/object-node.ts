@@ -47,7 +47,7 @@ export const createObjectNode = (
         return [key, created ? created.getValue() : composeDefault(childDef, seeds.get(key))];
       }),
     );
-  const actor = createAggregateActor({ options: def.options, uids: [], getValue });
+  const actor = createAggregateActor({ env, options: def.options, uids: [], getValue });
 
   const child = (key: string): InternalNode => {
     const existing = children.get(key);
@@ -65,7 +65,7 @@ export const createObjectNode = (
     seeds.delete(key);
     // After attach, so the child's own commit listener runs before this one: a parent
     // must hear of a new value before it hears that the check is over.
-    trackFlags(created, (delta) => {
+    trackFlags(env, created, (delta) => {
       actor.send({ type: 'children', delta });
     });
     return created;

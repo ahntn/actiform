@@ -1,5 +1,6 @@
 import { isIndex, type DependencyRef } from './dependency-refs';
 import type { InternalAggregate, InternalNode } from './node';
+import type { Defer } from './pending-work';
 
 type Link = {
   ref: DependencyRef;
@@ -42,7 +43,7 @@ const resolve = (dependent: InternalNode, ref: DependencyRef): InternalNode | un
 };
 
 /** The links between fields of one form, since only the form sees the whole graph. */
-export const createDependencyGraph = (isRestoring: () => boolean) => {
+export const createDependencyGraph = (isRestoring: () => boolean, defer: Defer) => {
   const links = new Map<InternalNode, Link[]>();
   const dependents = new Map<InternalNode, Set<InternalNode>>();
   const unresolved = new Set<InternalNode>();
@@ -71,7 +72,7 @@ export const createDependencyGraph = (isRestoring: () => boolean) => {
     queue.add(dependent);
     if (!isScheduled) {
       isScheduled = true;
-      queueMicrotask(flush);
+      defer(flush);
     }
   };
 

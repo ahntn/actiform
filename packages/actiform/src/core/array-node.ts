@@ -48,7 +48,7 @@ const createRowStore = (env: FormEnv, def: ArrayDef, parent: () => InternalAggre
       seeds.set(uid, seed);
       return uid;
     },
-    get: (uid: string, report: Parameters<typeof trackFlags>[1]): InternalNode => {
+    get: (uid: string, report: Parameters<typeof trackFlags>[2]): InternalNode => {
       const existing = nodes.get(uid);
       if (existing) {
         return existing.node;
@@ -60,7 +60,7 @@ const createRowStore = (env: FormEnv, def: ArrayDef, parent: () => InternalAggre
       attachOrDiscard(node, () => nodes.delete(uid));
       seeds.delete(uid);
       // After attach, for the same reason as in object nodes.
-      entry.untrack = trackFlags(node, report);
+      entry.untrack = trackFlags(env, node, report);
       return node;
     },
     valueOf: (uid: string): unknown => {
@@ -94,6 +94,7 @@ export const createArrayNode = (
       : rowSeeds(def.defaultRows, false);
   const initialUids = baseline.map(store.add);
   const actor = createAggregateActor({
+    env,
     options: def.options,
     uids: initialUids,
     getValue: () => getUids().map(store.valueOf),

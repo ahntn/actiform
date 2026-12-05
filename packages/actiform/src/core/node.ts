@@ -1,6 +1,7 @@
 import type { AnyDef } from './definition-types';
 import type { DependencyGraph } from './dependency-graph';
 import { getDelta, NO_FLAGS, type Counts, type Flags } from './flags';
+import type { PendingWork } from './pending-work';
 
 /** A starting value handed down by a parent, replacing the definition's default. */
 export type Seed = {
@@ -12,6 +13,7 @@ export type Seed = {
 /** What every node of one form shares. */
 export type FormEnv = {
   graph: DependencyGraph;
+  work: PendingWork;
   isLocked: () => boolean;
   /** True inside reset and hydrate, which restore data and so trigger nothing. */
   isRestoring: () => boolean;
@@ -78,7 +80,11 @@ export const attachOrDiscard = (node: InternalNode, forget: () => void): void =>
 };
 
 /** Keeps a parent's counts in step with one child. Returns the function that undoes it. */
-export const trackFlags = (child: InternalNode, report: (delta: Counts) => void): (() => void) => {
+export const trackFlags = (
+  env: FormEnv,
+  child: InternalNode,
+  report: (delta: Counts) => void,
+): (() => void) => {
   let reported: Flags = NO_FLAGS;
   let isTracking = true;
   const sync = (next: Flags) => {
@@ -95,7 +101,7 @@ export const trackFlags = (child: InternalNode, report: (delta: Counts) => void)
   };
   const unsubscribe = child.subscribe(update);
   // Deferred, so that creating a child during a React render does not update its parent.
-  queueMicrotask(update);
+  env.work.defer(update);
   return () => {
     isTracking = false;
     unsubscribe();

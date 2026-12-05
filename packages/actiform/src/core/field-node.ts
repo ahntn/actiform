@@ -29,6 +29,9 @@ export const createFieldNode = (
   });
 
   const send = (event: FieldEvent) => {
+    if (node.isDestroyed) {
+      return;
+    }
     // Under the lock, only the form may abort a check: submit would gate on it.
     if (event.type === 'cancel' && env.isLocked()) {
       return;

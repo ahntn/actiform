@@ -84,6 +84,17 @@ export const announceCommit = (env: FormEnv, node: InternalNode): void => {
   node.position.parent?.childCommitted();
 };
 
+/**
+ * A child of a destroyed node is born destroyed: never wired or counted. Why: a late
+ * render can still ask a removed row for a field, and that must not create a live one.
+ */
+export const isOrphan = (parent: InternalNode, child: InternalNode): boolean => {
+  if (parent.isDestroyed) {
+    child.destroy();
+  }
+  return parent.isDestroyed;
+};
+
 /** A node that cannot be wired is thrown away, so the next access fails the same way. */
 export const attachOrDiscard = (node: InternalNode, forget: () => void): void => {
   try {

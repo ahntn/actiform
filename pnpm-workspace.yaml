@@ -1,2 +1,6 @@
 packages:
   - packages/*
+  - apps/*
+# Storybook's bundler needs this install script to fetch its native binary.
+allowBuilds:
+  esbuild: true

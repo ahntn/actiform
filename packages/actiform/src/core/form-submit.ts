@@ -3,6 +3,8 @@ import type { Lifecycle } from './form-machine';
 import { findInvalidPath } from './invalid-path';
 import type { InternalNode } from './node';
 import type { PendingWork } from './pending-work';
+import { applyServerErrors } from './server-errors';
+import { isSubmitError, type SubmitErrorDetails } from './submit-error';
 
 export type SubmitResult = 'success' | 'invalid' | 'error' | 'cancelled';
 
@@ -60,6 +62,14 @@ export const createSubmitter = (form: Form) => {
     }
   };
 
+  const reject = async (run: Run, details: SubmitErrorDetails) => {
+    const error = applyServerErrors(root, details);
+    // The new errors reach the parents' counters in queued work.
+    await waitUntil(form, run.controller.signal, () => active !== run || work.isIdle());
+    // Cancelled meanwhile: finish ignores a run that is no longer active.
+    finish(run, { type: 'fail', error, path: findInvalidPath(root) }, 'error');
+  };
+
   const execute = async (run: Run, handler: SubmitHandler) => {
     // Server errors from the last attempt would otherwise block this one for good.
     root.clearExternalErrors();
@@ -82,7 +92,16 @@ export const createSubmitter = (form: Form) => {
     if (active !== run) {
       return;
     }
-    await handler(root.getValue(), { signal: run.controller.signal });
+    try {
+      await handler(root.getValue(), { signal: run.controller.signal });
+    } catch (error) {
+      // A cancelled run's late server errors must not land on the form.
+      if (active !== run || !isSubmitError(error)) {
+        throw error;
+      }
+      await reject(run, error.details);
+      return;
+    }
     finish(run, { type: 'succeed' }, 'success');
   };
 

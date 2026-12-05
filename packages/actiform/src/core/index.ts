@@ -4,6 +4,7 @@ export type { SubmissionState, SubmitStatus } from './form-machine';
 export type { SubmitHandler, SubmitResult } from './form-submit';
 export { array, field, object, type FieldSpec } from './definition';
 export { getField, type PathNode } from './paths';
+export { SubmitError, type SubmitErrorDetails } from './submit-error';
 export { KEEP } from './types';
 export type { AggregateContext, AggregateErrors } from './aggregate-machine';
 export type {

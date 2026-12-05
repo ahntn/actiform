@@ -159,6 +159,15 @@ Objects and arrays are aggregates: they own children, summarise them with counte
 - A child's flag change adjusts the parent's counters by one, and propagation stops at the first parent whose flag does not flip.
 - A new child's flags reach its parent one microtask later, so creating a child during a render does not update its parent.
 - A committed value sends a separate notice all the way to the root, costing O(depth), so that validators and dependencies above hear of it even when no flag flips.
+- A `reset` or `hydrate` commits nothing. One made directly on a node still tells the ancestors' subscribers, so a composed value on screen is not stale. No validator or reaction runs.
+
+**Destroyed nodes**
+
+A node is destroyed when its row is removed or replaced, or when the form is destroyed.
+
+- `isDestroyed` is true, and its listeners are called once more so they can see it.
+- Events and row operations are ignored.
+- A child first asked for under a destroyed node is born destroyed and is never wired, so a late render cannot create a live orphan.
 
 **Object**
 
@@ -270,11 +279,13 @@ The form lives outside React, so components only look up actors and subscribe to
 
 - **Getting nodes:** a component receives its node from the layer above, for example `form.child('address')` and then `address.child('city')`. Arrays expose their rows through `rows()` as a list of `{ uid, node }`, rendered with `key={uid}`. A utility `getField(form, 'items.2.qty')` looks up a node by absolute path when hierarchy is inconvenient.
 - **No context required:** hooks take a node as an argument, such as `useField(node)`. Developers can add their own context.
-- **Subscribing:** a hook subscribes to one node through `useSyncExternalStore`, with a selector to choose the in-flight value, the current value, the error or any mix. A component re-renders only when its selection changes.
+- **Hooks:** `useField`, `useNode` and `useRows` for fields and rows; `useNodeState` and `useValue` for an object or array; `useSubmission` and `useSummary` for the form; and `useForm`. `useValue` composes the whole subtree after each change below, so it is opt-in.
+- **Subscribing:** hooks use `useSyncExternalStore`. A selector chooses what the component needs, and the selection is cached per snapshot, so a selector that returns a new object cannot loop. Selections are compared shallowly (`Object.is`, plus one level of plain objects and arrays), and a hook takes an optional `isEqual`. A component re-renders only when its selection changes.
 - **Fields in the definition:** `child()` is get-or-create. It creates the actor on first access and returns the same one afterwards. Being idempotent, it is safe to call during render, and unmount never tears it down.
-- **Fields that may not exist:** array rows not yet created, a row removed while its component is still on screen, or a path with no field. `getField` returns `undefined` (a declared field that has no actor yet is created), and the hook returns a binding that says the field is missing. The component re-renders when its parent's structure changes, such as a row being added. `child(key)` on an object is typed as always present; `getField` and array `child(index)` include `undefined`.
+- **Fields that may not exist:** array rows not yet created, a row removed while its component is still on screen, or a path with no field. `getField` returns `undefined` (a declared field that has no actor yet is created), and a hook given no node or a destroyed one says it is missing. A missing node has nothing to subscribe to, so `useNode(from, path)` watches the arrays along the path and re-renders when the node it leads to appears, goes away or is replaced. `child(key)` on an object is typed as always present; `getField` and array `child(index)` include `undefined`.
+- **Lock:** a component learns of it from `useSubmission`, selecting on the status. Prefer one `<fieldset disabled>`, which re-renders no field.
 - **StrictMode:** the `mount` validation event fires when the actor starts, not when a component mounts, so a double mount does not validate twice.
-- **Form lifetime:** an optional `useForm(definition)` creates the form once and delays destruction so StrictMode does not kill it. It is a convenience, and the default is a form owned by the app.
+- **Form lifetime:** an optional `useForm(definition)` creates the form once, so later definitions are ignored. Destruction waits a microtask, so a StrictMode remount keeps the form. React also runs effect cleanups when `<Activity>` hides a tree, which destroys the form: one that must survive that belongs to the app. `useForm` is a convenience, and the default is a form owned by the app.
 
 ## Spike evidence
 
@@ -308,14 +319,19 @@ The riskiest unmeasured assumption is the real field machine's cost.
 
 | Item | Status | Next step |
 | --- | --- | --- |
-| Real field machine cost | The spike machine is small, and about 4 KB per field was measured | Re-measure with async validation and debounce |
+| Real field machine cost | Measured: about 4.3 kB per field with async validation and debounce | See the milestone 4 results |
 | Typed path size | Measured, see below. `getField` checks a path but does not autocomplete it | Check editor responsiveness |
-| Array operations | Reorder, insert and remove are unbenchmarked | Add to the milestone 4 benchmark |
-| Dependencies at scale | Unbenchmarked | Add a chain of dependents to the benchmark |
+| Array operations | Measured at 200 and 1,000 rows. A distant swap at 1,000 rows took about 24 ms, 0.72 ms without React in a one-off script | Profile if it matters |
+| Dependencies at scale | Measured: a chain of 100 dependents took about 2 ms | See the milestone 4 results |
+| Submit renders | Each field with an async validator renders twice per submit | Revisit if submit on large forms is too slow |
+| `remove` in a large array | Has an O(n²) step, whose share of the time is unmeasured | Measure before changing |
+| Many `useNode` calls | Each re-walks its path on every change in the arrays it watches; unbenchmarked | Benchmark if used widely |
 | MCP description | Only "state stays serialisable" | Design when the MCP package starts |
 | `vitest-axe` | Version 0.1.0, last published January 2025 | Check it works with Vitest 5 |
 | `tsdown` | Pre-1.0 at 0.23.7 | Pin the exact version |
 | TypeScript | 7.0 has no compiler API until 7.1, and typescript-eslint requires below 6.1 | Pin 6.0.3 |
+
+**React bindings and field cost** are recorded in `packages/actiform/bench/results/milestone-4.md`, with the machine and conditions.
 
 **Type cost of about 1,000 declared fields** (`pnpm --filter actiform bench:types`; Apple M4 Pro, Node 24.22.2, TypeScript 6.0.3, median of 5; `tsc` only):
 

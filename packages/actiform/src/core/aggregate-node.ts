@@ -4,6 +4,7 @@ import { aggregateMachine, registerAggregate } from './aggregate-machine';
 import type { AggregateOptions } from './definition-types';
 import type { Flags } from './flags';
 import { announceCommit, toListener, type FormEnv, type InternalNode } from './node';
+import type { AggregateCommand } from './node-types';
 
 type AggregateSpec = {
   options: AggregateOptions<unknown>;
@@ -44,7 +45,9 @@ export type AggregateActor = ReturnType<typeof createAggregateActor>;
 export const getAggregateFlags = (actor: AggregateActor, isReordered: boolean): Flags => {
   const snapshot = actor.getSnapshot();
   const { counts, errors } = snapshot.context;
-  const hasOwnError = errors.sync !== undefined || errors.async !== undefined;
+  const hasOwnError = [errors.sync, errors.async, errors.external].some(
+    (error) => error !== undefined,
+  );
   return {
     invalid: hasOwnError || counts.invalid > 0,
     checking: !snapshot.matches('settled') || counts.checking > 0,
@@ -52,6 +55,15 @@ export const getAggregateFlags = (actor: AggregateActor, isReordered: boolean): 
     touched: counts.touched > 0,
     pending: counts.pending > 0,
   };
+};
+
+/** Handles the error commands, which objects and arrays treat alike. */
+export const sendError = (actor: AggregateActor, command: AggregateCommand): boolean => {
+  if (command.type !== 'setError' && command.type !== 'clearError') {
+    return false;
+  }
+  actor.send(command);
+  return true;
 };
 
 /** The members that are the same for objects and arrays. */

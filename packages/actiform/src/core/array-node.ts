@@ -1,4 +1,9 @@
-import { createAggregateActor, getAggregateFlags, sharedMembers } from './aggregate-node';
+import {
+  createAggregateActor,
+  getAggregateFlags,
+  sendError,
+  sharedMembers,
+} from './aggregate-node';
 import type { AnyDef, ArrayDef } from './definition-types';
 import { composeDefault, rowSeeds } from './defaults';
 import { isIndex } from './dependency-refs';
@@ -159,6 +164,9 @@ export const createArrayNode = (
   };
 
   const send = (command: AggregateCommand) => {
+    if (sendError(actor, command)) {
+      return;
+    }
     if (command.type === 'validate') {
       for (const uid of getUids()) {
         row(uid).send(command);
@@ -166,7 +174,7 @@ export const createArrayNode = (
       actor.send(command);
     } else if (command.type === 'reset') {
       restart([...baseline]);
-    } else if (!Array.isArray(command.value)) {
+    } else if (!('value' in command) || !Array.isArray(command.value)) {
       return;
     } else if (command.type === 'hydrate') {
       restart(rowSeeds(command.value, true));

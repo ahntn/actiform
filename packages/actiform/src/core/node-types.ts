@@ -10,7 +10,9 @@ export type AggregateCommand<TInput = unknown> =
   | { type: 'set'; value: TInput }
   | { type: 'hydrate'; value: TInput }
   | { type: 'reset' }
-  | { type: 'validate' };
+  | { type: 'validate' }
+  | { type: 'setError'; error: string }
+  | { type: 'clearError' };
 
 export type FieldSnapshot = ReturnType<FieldActor['getSnapshot']>;
 export type AggregateSnapshot = SnapshotFrom<typeof aggregateMachine>;

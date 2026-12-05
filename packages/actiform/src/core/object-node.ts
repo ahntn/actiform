@@ -1,4 +1,9 @@
-import { createAggregateActor, getAggregateFlags, sharedMembers } from './aggregate-node';
+import {
+  createAggregateActor,
+  getAggregateFlags,
+  sendError,
+  sharedMembers,
+} from './aggregate-node';
 import type { AnyDef, ObjectDef } from './definition-types';
 import { composeDefault, isRecord, seedFor } from './defaults';
 import {
@@ -82,6 +87,9 @@ export const createObjectNode = (
   };
 
   const send = (command: AggregateCommand) => {
+    if (sendError(actor, command)) {
+      return;
+    }
     if (command.type === 'validate') {
       // Every declared child, so that nothing goes unchecked for being unseen.
       for (const key of shape.keys()) {

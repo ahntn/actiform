@@ -89,7 +89,7 @@ describe('get_state', () => {
       errors: [],
       formErrors: [],
       dirty: false,
-      submit: { status: 'idle', attempts: 0 },
+      submit: { status: 'idle', attempts: 0, pending: null },
     });
   });
 

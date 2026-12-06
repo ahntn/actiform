@@ -1,4 +1,4 @@
-import { array, createForm, field, object } from 'actiform';
+import { array, createForm, field, object, type SubmitHandler } from 'actiform';
 import { z } from 'zod';
 
 import type { FormSpec } from '../../src/spec';
@@ -12,7 +12,7 @@ const check = (schema: z.ZodType) => (value: unknown) => {
 };
 
 /** A small sign-up form with a nested object, a secret and a field nobody declared. */
-export const makeSpec = (): FormSpec => {
+export const makeSpec = (onSubmit: SubmitHandler = () => undefined): FormSpec => {
   const form = createForm(
     object({
       name: field({ default: '', validate: check(name) }),
@@ -31,6 +31,7 @@ export const makeSpec = (): FormSpec => {
   return {
     form,
     title: 'Sign up',
+    onSubmit,
     description: 'Create an account.',
     fields: {
       name: { type: 'string', label: 'Name', required: true, schema: name },

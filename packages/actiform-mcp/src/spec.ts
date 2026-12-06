@@ -1,4 +1,4 @@
-import type { FormNode } from 'actiform';
+import type { FormNode, SubmitHandler } from 'actiform';
 import type { ZodType } from 'zod';
 
 /**
@@ -24,6 +24,11 @@ export type FormSpec = {
   form: FormNode;
   title: string;
   description?: string;
+  /**
+   * Called with the composed values only after a person approved exactly those values.
+   * Throw to report a failure; the agent is told it failed, without the message.
+   */
+  onSubmit: SubmitHandler;
   /** Dotted absolute paths, as in actiform, such as `address.city`. */
   fields: Readonly<Record<string, FieldMeta>>;
   /** How long a tool waits for async checks before it reports "checking". Defaults to 10000. */

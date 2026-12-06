@@ -9,6 +9,11 @@ const getSubmit = ({ spec }: Session) => {
   return { status, attempts };
 };
 
+const getPending = ({ state }: Session) =>
+  state.pending
+    ? { id: state.pending.id, expiresAt: new Date(state.pending.expiresAt).toISOString() }
+    : null;
+
 const getFormErrors = ({ spec }: Session): string[] => {
   const rootErrors = Object.values(spec.form.getSnapshot().context.errors);
   const { error } = spec.form.submission.getSnapshot();
@@ -50,7 +55,7 @@ export const getState = (session: Session): GetStateResult => {
       .map(({ entry, validation }) => ({ path: entry.path, messages: validation.errors })),
     formErrors: getFormErrors(session),
     dirty: session.fields.some(({ node }) => node.getFlags().dirty),
-    submit: getSubmit(session),
+    submit: { ...getSubmit(session), pending: getPending(session) },
   };
 };
 
@@ -92,6 +97,8 @@ export const setField = async (
   }
 
   const before = session.fields.map((other) => getRawValue(other));
+  // Any edit voids a pending submission: the person approved other values.
+  session.state.pending = null;
   entry.node.send({ type: 'set', value });
   const finished = await settle(session.spec.form, session.settleTimeoutMs);
 

@@ -34,12 +34,16 @@ export const describeFormOutput = {
   submit: submitSchema,
 };
 
+const pendingSchema = z.object({ id: z.string(), expiresAt: z.string() }).nullable();
+
 export const getStateOutput = {
   values: z.record(z.string(), z.unknown()),
   errors: z.array(z.object({ path: z.string(), messages: z.array(z.string()) })),
   formErrors: z.array(z.string()),
   dirty: z.boolean(),
-  submit: submitSchema,
+  submit: submitSchema.extend({
+    pending: pendingSchema.describe('A submission waiting for a person, or null.'),
+  }),
 };
 
 export const setFieldInput = {
@@ -72,8 +76,48 @@ export const validateOutput = {
   ),
 };
 
+const problemsSchema = z.array(
+  z.object({ path: z.string().describe('Empty for the form as a whole.'), message: z.string() }),
+);
+
+export const requestSubmitOutput = {
+  ok: z.boolean().describe('True means a submission is pending. It is NOT submitted.'),
+  problems: problemsSchema.optional(),
+  pendingId: z.string().optional(),
+  summary: z
+    .array(z.object({ path: z.string(), label: z.string(), value: z.unknown() }))
+    .optional()
+    .describe('Exactly what a person will be asked to approve. Sensitive values are redacted.'),
+  expiresAt: z.string().optional(),
+  next: z.string(),
+};
+
+export const confirmSubmitInput = {
+  pendingId: z.string().max(100).describe('The pendingId that request_submit returned.'),
+};
+
+export const SUBMIT_STATUSES = [
+  'submitted',
+  'declined',
+  'expired',
+  'stale',
+  'invalid',
+  'failed',
+  'no-pending',
+  'no-approval-channel',
+  'awaiting-human',
+] as const;
+
+export const confirmSubmitOutput = {
+  status: z.enum(SUBMIT_STATUSES).describe('Only "submitted" means the form was sent.'),
+  detail: z.string().describe('What happened and what to do next.'),
+  problems: problemsSchema.optional(),
+};
+
 export type FieldDescription = z.infer<typeof fieldSchema>;
 export type DescribeFormResult = z.infer<z.ZodObject<typeof describeFormOutput>>;
 export type GetStateResult = z.infer<z.ZodObject<typeof getStateOutput>>;
 export type SetFieldResult = z.infer<z.ZodObject<typeof setFieldOutput>>;
 export type ValidateResult = z.infer<z.ZodObject<typeof validateOutput>>;
+export type RequestSubmitResult = z.infer<z.ZodObject<typeof requestSubmitOutput>>;
+export type ConfirmSubmitResult = z.infer<z.ZodObject<typeof confirmSubmitOutput>>;

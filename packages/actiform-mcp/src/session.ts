@@ -1,8 +1,29 @@
 import { getField, type AnyDef, type FieldNode, type ObjectDef } from 'actiform';
 
+import { randomUUID } from 'node:crypto';
+
+import type { Approver } from './approval';
 import type { FieldMeta, FormSpec } from './spec';
 
 export type FieldEntry = { path: string; meta: FieldMeta; node: FieldNode };
+
+/** A frozen request to submit, waiting for a person. Single use. */
+export type Pending = {
+  readonly id: string;
+  /** Of everything that would be submitted. The person approves this and nothing else. */
+  readonly digest: string;
+  readonly expiresAt: number;
+  /** True while a person is being asked, so a second ask cannot start. */
+  approving: boolean;
+};
+
+export type SessionOptions = {
+  /** Decides whether a submit may go ahead. Without one, nothing can be submitted. */
+  approve?: Approver;
+  /** How long a pending submission lives. Defaults to 10 minutes. */
+  ttlMs?: number;
+  now?: () => number;
+};
 
 export type Session = {
   readonly spec: FormSpec;
@@ -10,6 +31,11 @@ export type Session = {
   /** Only a declared path. Anything else, including inherited names, is undefined. */
   find(path: string): FieldEntry | undefined;
   readonly settleTimeoutMs: number;
+  readonly approve: Approver;
+  readonly ttlMs: number;
+  readonly now: () => number;
+  readonly newId: () => string;
+  readonly state: { pending: Pending | null };
 };
 
 // Walks the definition, not the actors, so checking a path creates nothing.
@@ -34,7 +60,7 @@ const checkPath = (root: ObjectDef, path: string): void => {
 };
 
 /** Checks the spec once at startup, so a typo fails fast instead of in front of an agent. */
-export const createSession = (spec: FormSpec): Session => {
+export const createSession = (spec: FormSpec, options: SessionOptions = {}): Session => {
   const fields = Object.entries(spec.fields).map(([path, meta]) => {
     checkPath(spec.form.definition, path);
     const node = getField(spec.form, path);
@@ -49,5 +75,10 @@ export const createSession = (spec: FormSpec): Session => {
     fields,
     find: (path) => byPath.get(path),
     settleTimeoutMs: spec.settleTimeoutMs ?? 10_000,
+    approve: options.approve ?? (() => Promise.resolve('unavailable')),
+    ttlMs: options.ttlMs ?? 10 * 60_000,
+    now: options.now ?? Date.now,
+    newId: randomUUID,
+    state: { pending: null },
   };
 };

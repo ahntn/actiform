@@ -31,6 +31,7 @@ export const makeTrickySpec = (options: { slowMs?: number; timeoutMs?: number } 
   return {
     form,
     title: 'Booking',
+    onSubmit: () => undefined,
     fields: {
       country: { type: 'string', label: 'Country', options: ['US', 'DE'] },
       currency: { type: 'string', label: 'Currency' },

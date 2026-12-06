@@ -23,20 +23,27 @@ describe('server', () => {
     expect(VERSION).toBe(pkg.version);
   });
 
-  it('offers exactly the tools of this milestone, each with a real description', async () => {
+  it('offers exactly these tools, each with a real description', async () => {
     const client = await connect();
     const { tools } = await client.listTools();
     expect(tools.map((tool) => tool.name).sort()).toEqual([
+      'confirm_submit',
       'describe_form',
       'get_state',
+      'request_submit',
       'set_field',
       'validate',
     ]);
     for (const tool of tools) {
-      expect(tool.annotations).toMatchObject({ destructiveHint: false, openWorldHint: false });
+      expect(tool.annotations?.readOnlyHint).toBeDefined();
+      expect(tool.annotations?.destructiveHint).toBe(tool.name === 'confirm_submit');
       expect(tool.description?.length).toBeGreaterThan(80);
       expect(tool.outputSchema).toBeDefined();
     }
+    // Only the tool that can send data out of the form says so.
+    expect(
+      tools.filter((tool) => tool.annotations?.openWorldHint).map((tool) => tool.name),
+    ).toEqual(['confirm_submit']);
     const readOnly = tools.filter((tool) => tool.annotations?.readOnlyHint === true);
     expect(readOnly.map((tool) => tool.name).sort()).toEqual(['describe_form', 'get_state']);
   });

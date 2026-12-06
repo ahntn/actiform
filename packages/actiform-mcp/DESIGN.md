@@ -27,3 +27,32 @@ This is a portfolio project: nobody uses it yet, and no number here comes from r
   has it removed. Messages are capped at 300 characters.
 - **Tools are plain functions** of a session (`src/tools.ts`), so tests call them directly and
   `src/server.ts` only wires them to MCP.
+
+## Milestone 2 decisions
+
+- **`accepted` is the engine's verdict.** `set_field` sends a `set` event, waits, then reports whether
+  the field is `valid`. A rejected value is not stored: actiform keeps the last validated value as
+  "current", and the answer shows that earlier value, so the agent cannot mistake a rejection for success.
+- **Two kinds of "no".** A value the form rejects is a normal result (`accepted: false` plus errors),
+  because the agent should read it and retry. A malformed call (unknown path, wrong type, control
+  characters, over 10,000 characters) is an MCP error (`isError`), because it is the agent's mistake.
+- **No null.** The proposal allowed `null`; it is not accepted. Clear a text field with `""`.
+- **Type check lives here, validity lives in the engine.** The tool layer checks the declared type and
+  that text is plain. A list of `options` is also checked here, since the engine does not know it, and
+  such a value never reaches the form. Nothing else about validity is decided in this package.
+- **Hidden and invented paths look the same.** Both give "no such field", so the agent cannot probe for
+  undeclared fields. Lookup uses a `Map`, so `__proto__` and `constructor` are just unknown paths.
+- **Waiting.** `settle` waits one tick, then until the form root reports nothing `checking`, up to
+  `settleTimeoutMs` (default 10 s). On timeout the answer is `accepted: false`, status `checking`, with a
+  notice. A late result can still land; `validate` or `get_state` shows it.
+- **Dependents.** `changedDependents` compares declared fields before and after. Sensitive ones show
+  as `[redacted]`.
+- **Locked form.** While a submit is validating or submitting, actiform ignores `set`. The tool says
+  so in `notice` and changes nothing.
+- **`validate`** sends `validate` to each declared field and to the form root (which runs rules across
+  fields), waits, then lists problems. Problems with an empty path belong to the form. If nothing
+  declared is wrong but the form is still invalid, it reports a generic problem and does not say
+  "valid": that means the author left an invalid field the agent cannot set.
+- **Known gap.** An undeclared field with an invalid default would make the form unsubmittable.
+  `validate` reports it generically. Milestone 3 decides whether `createFormServer` should refuse such
+  a form at startup.

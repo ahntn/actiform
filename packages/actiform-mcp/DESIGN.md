@@ -56,3 +56,17 @@ This is a portfolio project: nobody uses it yet, and no number here comes from r
 - **Known gap.** An undeclared field with an invalid default would make the form unsubmittable.
   `validate` reports it generically. Milestone 3 decides whether `createFormServer` should refuse such
   a form at startup.
+
+## Milestone 3 decisions
+
+The reasoning for the human gate is in [the ADR](docs/adr/0001-human-confirmation.md). In brief:
+
+- **Two tools, one authority.** `request_submit` records a pending submission and never asks a
+  person. `confirm_submit` asks, and only the injected `Approver` can say yes.
+- **`onSubmit` is required in the spec.** A form that cannot be submitted is not a useful target.
+  It receives the composed values only after approval, and its error text is not shown to the agent.
+- **Statuses are explicit.** `submitted`, `declined`, `expired`, `stale`, `invalid`, `failed`,
+  `no-pending`, `no-approval-channel` and `awaiting-human`. Only `submitted` means sent.
+- **Known gap from milestone 2, settled.** An undeclared invalid field is reported as a problem the
+  agent cannot fix, not refused at startup.
+- **Test speed.** The all-orderings test takes about 12 s, mostly from waiting one tick per call.

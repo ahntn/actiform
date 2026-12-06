@@ -7,6 +7,9 @@ export type FieldEntry = { path: string; meta: FieldMeta; node: FieldNode };
 export type Session = {
   readonly spec: FormSpec;
   readonly fields: readonly FieldEntry[];
+  /** Only a declared path. Anything else, including inherited names, is undefined. */
+  find(path: string): FieldEntry | undefined;
+  readonly settleTimeoutMs: number;
 };
 
 // Walks the definition, not the actors, so checking a path creates nothing.
@@ -40,5 +43,11 @@ export const createSession = (spec: FormSpec): Session => {
     }
     return { path, meta, node };
   });
-  return { spec, fields };
+  const byPath = new Map(fields.map((entry) => [entry.path, entry]));
+  return {
+    spec,
+    fields,
+    find: (path) => byPath.get(path),
+    settleTimeoutMs: spec.settleTimeoutMs ?? 10_000,
+  };
 };

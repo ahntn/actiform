@@ -28,6 +28,9 @@ export const getConstraints = ({ meta }: FieldEntry): Record<string, unknown> | 
   return found.length > 0 ? Object.fromEntries(found.map((key) => [key, json[key]])) : undefined;
 };
 
+/** For comparing before and after. Never sent to the agent. */
+export const getRawValue = ({ node }: FieldEntry): unknown => node.getSnapshot().context.current;
+
 export const getValue = ({ node, meta }: FieldEntry): unknown =>
   showValue(node.getSnapshot().context.current, meta.sensitive === true);
 

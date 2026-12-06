@@ -26,4 +26,6 @@ export type FormSpec = {
   description?: string;
   /** Dotted absolute paths, as in actiform, such as `address.city`. */
   fields: Readonly<Record<string, FieldMeta>>;
+  /** How long a tool waits for async checks before it reports "checking". Defaults to 10000. */
+  settleTimeoutMs?: number;
 };

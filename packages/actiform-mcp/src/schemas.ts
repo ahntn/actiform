@@ -42,6 +42,38 @@ export const getStateOutput = {
   submit: submitSchema,
 };
 
+export const setFieldInput = {
+  path: z.string().max(200).describe('A path from describe_form, exactly as given.'),
+  value: z
+    .union([z.string(), z.number(), z.boolean()])
+    .describe('Must match the field type: a JSON number for number fields, not a string.'),
+};
+
+export const setFieldOutput = {
+  path: z.string(),
+  accepted: z
+    .boolean()
+    .describe('False means the value was NOT stored and the field keeps its earlier value.'),
+  value: z.unknown().describe('The field now. "[redacted]" for a sensitive field.'),
+  validation: validationSchema,
+  changedDependents: z
+    .array(z.object({ path: z.string(), value: z.unknown() }))
+    .describe('Other fields that changed because of this one.'),
+  notice: z.string().optional(),
+};
+
+export const validateOutput = {
+  valid: z.boolean().describe('True means the form could be submitted. It is not submitted.'),
+  problems: z.array(
+    z.object({
+      path: z.string().describe('Empty for a problem with the form as a whole.'),
+      message: z.string(),
+    }),
+  ),
+};
+
 export type FieldDescription = z.infer<typeof fieldSchema>;
 export type DescribeFormResult = z.infer<z.ZodObject<typeof describeFormOutput>>;
 export type GetStateResult = z.infer<z.ZodObject<typeof getStateOutput>>;
+export type SetFieldResult = z.infer<z.ZodObject<typeof setFieldOutput>>;
+export type ValidateResult = z.infer<z.ZodObject<typeof validateOutput>>;

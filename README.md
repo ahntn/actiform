@@ -149,6 +149,24 @@ Mount, row operations and submit grow with size.
 
 Full results and conditions: [`bench/results/0.1.0.md`](packages/actiform/bench/results/0.1.0.md).
 
+## Compared with other form libraries
+
+This compares design, not speed. actiform has not been benchmarked against these libraries, so
+there are no speed claims. Check each project's own docs for current details.
+
+| | actiform | React Hook Form | TanStack Form |
+| --- | --- | --- | --- |
+| Frameworks | React 19 bindings; the core has none | React | React, Vue, Angular, Solid, Lit |
+| Model | One XState actor per field, outside React | Mostly uncontrolled inputs, registered by ref | A store with per-field subscriptions |
+| Subscribing | A hook per field; a component re-renders when its selection changes | `formState` reads and `useWatch`, or `subscribe` in recent versions | `form.Subscribe` and selectors |
+| Value after its input unmounts | Kept; fields are never torn down on unmount | Kept by default (`shouldUnregister` is `false`) | Not checked |
+| Maturity | 0.x, new, API may change | Widely used, stable | Widely used, newer than React Hook Form |
+
+Choose React Hook Form or TanStack Form if you need a mature library, a framework other than
+React, or a large community. Choose actiform only if a large or dynamic form, with state that
+outlives its inputs and machine-readable state, matters more than that. It also has no field
+visibility, multi-step flows or snapshot restore (see [Known limits](#known-limits)).
+
 ## Known limits
 
 - Submit renders each field with an async validator twice.

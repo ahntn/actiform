@@ -12,7 +12,7 @@ unmounted. The same engine runs without React.
 The API may change while the version is 0.x.
 
 [Storybook](https://ahntn.github.io/actiform/) · [Package](packages/actiform/README.md) ·
-[Design](docs/DESIGN.md) · [Changelog](packages/actiform/CHANGELOG.md)
+[Design](docs/DESIGN.md) · [MCP server](packages/actiform-mcp/README.md) · [Changelog](packages/actiform/CHANGELOG.md)
 
 ```bash
 npm install actiform

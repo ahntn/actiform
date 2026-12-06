@@ -21,7 +21,7 @@ It is a public library under the MIT licence. The README makes no claims of user
 **Out of scope**
 
 - Multi-step flows (deferred, and the design leaves room for them)
-- An MCP server (deferred; state stays serialisable so a description can be added later)
+- An MCP server in this package (it lives in `packages/actiform-mcp`; state stays serialisable)
 - Loading form definitions from a server (the app's job)
 - Showing or hiding fields (a rendering matter)
 - A visual form builder and any UI component library

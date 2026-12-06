@@ -1,0 +1,13 @@
+{
+  // A Node program: no DOM lib. Node's own types are the only ambient ones.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["es2022"],
+    "types": ["node"],
+    "skipLibCheck": true,
+    // evals/ is run by Node itself, which strips types: only erasable syntax, and .ts imports.
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true
+  },
+  "include": ["src", "tests", "evals", "*.config.ts"]
+}

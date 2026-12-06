@@ -46,7 +46,8 @@
     "check:pkg": "publint && attw --pack . --profile esm-only",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
-    "eval": "tsdown && node evals/run.ts"
+    "eval": "tsdown && node evals/run.ts",
+    "transcript": "tsdown && node evals/transcript.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",

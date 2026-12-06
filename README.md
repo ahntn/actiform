@@ -137,14 +137,16 @@ export const SignUpForm = () => {
 From `pnpm bench:react` on an Apple M4 Pro laptop (48 GB, Node 24.22.2, React 19.3.1), in jsdom,
 so these are script costs with no layout or paint. Medians, in milliseconds:
 
-| Case | 1,000 fields | 5,000 fields |
-| --- | --- | --- |
-| Keystroke (one input renders) | 0.09 | 0.10 |
-| Create and mount | 30 | 136 |
-| Swap two rows | 1.1 | 24 |
-| Submit, valid (every input renders twice) | 56 | 286 |
+| Case | 1,000 fields | 5,000 fields | 25,000 fields |
+| --- | --- | --- | --- |
+| Keystroke (one input renders) | 0.10 | 0.10 | 0.36 |
+| Create and mount | 33 | 129 | 623 |
+| Swap two rows | 1.2 | 23 | 880 |
+| Submit, valid (every input renders twice) | 51 | 269 | 1,451 |
 
-A keystroke stays flat as the form grows. Mount, row operations and submit grow with size.
+One input renders per keystroke at every size. The keystroke time is the same from 1,000 to 5,000
+fields and about 3.6 times higher at 25,000, where the heap is 329 MB; the cause is not known.
+Mount, row operations and submit grow with size.
 
 Full results and conditions: [`bench/results/0.1.0.md`](packages/actiform/bench/results/0.1.0.md).
 

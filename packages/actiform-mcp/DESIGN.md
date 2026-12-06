@@ -1,7 +1,7 @@
 # actiform-mcp design notes
 
 An MCP server that lets an AI agent fill one actiform form. A person approves the submit.
-This is a portfolio project: nobody uses it yet, and no number here comes from real use.
+No number here comes from real use; every figure comes from the tests or the eval in this package.
 
 ## Checked before writing code (2026-12-06)
 

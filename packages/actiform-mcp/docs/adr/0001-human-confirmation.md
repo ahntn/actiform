@@ -1,6 +1,6 @@
 # ADR 1: How a person confirms a submit
 
-Status: accepted, 2026-12-06. This is a portfolio project: nobody uses it yet.
+Status: accepted, 2026-12-06.
 
 ## Context
 

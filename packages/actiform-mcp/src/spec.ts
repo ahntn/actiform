@@ -1,0 +1,29 @@
+import type { FormNode } from 'actiform';
+import type { ZodType } from 'zod';
+
+/**
+ * What an actiform definition cannot tell an agent. A definition holds functions, so
+ * the author describes each field the agent may touch. A field not listed here does
+ * not exist as far as the agent can tell.
+ */
+export type FieldMeta = {
+  type: 'string' | 'number' | 'boolean';
+  /** Short name shown to the agent. */
+  label: string;
+  description?: string;
+  required?: boolean;
+  /** The only values the field accepts, when it is a choice. */
+  options?: readonly (string | number)[];
+  /** The value is never shown to the agent, in logs, or in error messages. */
+  sensitive?: boolean;
+  /** Read for constraints only (length, range, pattern). The form still does the validating. */
+  schema?: ZodType;
+};
+
+export type FormSpec = {
+  form: FormNode;
+  title: string;
+  description?: string;
+  /** Dotted absolute paths, as in actiform, such as `address.city`. */
+  fields: Readonly<Record<string, FieldMeta>>;
+};

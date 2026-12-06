@@ -1,0 +1,6 @@
+{
+  // A Node program: no DOM lib. Node's own types are the only ambient ones.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": { "lib": ["es2022"], "types": ["node"], "skipLibCheck": true },
+  "include": ["src", "tests", "*.config.ts"]
+}

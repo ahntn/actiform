@@ -18,7 +18,7 @@ import { confirmSubmit, requestSubmit } from './submit';
 import { describeForm, getState, setField, validate } from './tools';
 
 // Kept equal to package.json by a test, so the code never has to read files at runtime.
-export const VERSION = '0.0.0';
+export const VERSION = '0.1.0';
 
 const INSTRUCTIONS =
   'You are filling in one form on behalf of a person. Call describe_form first, fill it ' +

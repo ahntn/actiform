@@ -5,7 +5,8 @@ An [MCP](https://modelcontextprotocol.io) server that lets an AI agent fill in o
 errors. It cannot submit: a person has to approve that, in a dialog the agent cannot answer.
 
 **Status:** version 0.x, so the API may change. It has not been tried with a real language model,
-and the approval dialog did not appear in one client I tried (see "Use it"). What this page says
+and the approval dialog did not appear in one client I tried, though a full approved submit worked
+in another (see "Use it"). What this page says
 about behaviour comes from the tests and the scripted eval in this repository, with their limits
 stated.
 
@@ -90,7 +91,9 @@ Claude Desktop, in `claude_desktop_config.json`:
 
 - **Claude Code in the terminal (2.1.332): the question reached the person.** The client answered
   `accept` with the box unticked, and the server treated that as "no": nothing was submitted.
-  I have not yet recorded a run where the box was ticked.
+  In a second run against the demo form the box was ticked, and the submit handler received the
+  values exactly as approved (including the real access code, which the handler needs and the
+  agent never sees back).
 - **Claude Code inside the Claude desktop app (2.1.335): no dialog appeared.** The client declared
   form and URL elicitation, the server sent the form request, and it went unanswered until it
   timed out (60 s in the probe). Nothing was submitted, but the person had no way to approve.

@@ -24,7 +24,8 @@ What was checked before deciding (read in full on the spec pages, 2026-12-06):
   form request was auto-declined in an interactive session. I did not find a source for Claude
   Desktop either way, so I treat it as **unknown**.
 - Tried by hand on 2026-12-07 with a probe server. Terminal Claude Code 2.1.332 asked the person
-  (the answer came back `accept` with the box unticked, so nothing was submitted). Claude Code
+  (the answer came back `accept` with the box unticked, so nothing was submitted). A later run
+  against the demo form with the box ticked submitted the approved values. Claude Code
   2.1.335 inside the Claude desktop app declared `elicitation: {form, url}` and then never answered
   the form request, which timed out. A declared capability is therefore not proof that a person
   can be asked. Claude Desktop (the chat app) is untried.

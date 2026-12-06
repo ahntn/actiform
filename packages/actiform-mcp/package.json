@@ -45,7 +45,8 @@
     "build": "tsdown",
     "check:pkg": "publint && attw --pack . --profile esm-only",
     "typecheck": "tsc -p tsconfig.json",
-    "test": "vitest run"
+    "test": "vitest run",
+    "eval": "tsdown && node evals/run.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",
@@ -57,5 +58,8 @@
   "devDependencies": {
     "@types/node": "24.10.1",
     "actiform": "workspace:*"
+  },
+  "bin": {
+    "actiform-mcp": "./dist/cli.mjs"
   }
 }

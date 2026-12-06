@@ -348,10 +348,11 @@ The riskiest unmeasured assumption is the real field machine's cost.
 | Submit renders | Each field with an async validator renders twice per submit | Revisit if submit on large forms is too slow |
 | `remove` in a large array | Has an O(n²) step, whose share of the time is unmeasured | Measure before changing |
 | Many `useNode` calls | Each re-walks its path on every change in the arrays it watches; unbenchmarked | Benchmark if used widely |
-| MCP description | Only "state stays serialisable" | Design when the MCP package starts |
 | Storybook | Pinned at 10.6.9, although 11 has been released | Decide on an upgrade separately |
 | `tsdown` | Pre-1.0 at 0.23.7 | Pin the exact version |
 | TypeScript | 7.0 has no compiler API until 7.1, and typescript-eslint requires below 6.1 | Pin 6.0.3 |
+
+The MCP server's design is in `packages/actiform-mcp/DESIGN.md` and its ADRs.
 
 **React bindings and field cost** are recorded in `packages/actiform/bench/results/milestone-4.md`, and rerun for the first release in `0.1.0.md`, with the machine and conditions.
 
@@ -367,9 +368,9 @@ The riskiest unmeasured assumption is the real field machine's cost.
 | 1,000 fields, 200 reactions | 0.11 | 0.23 | 8,289 |
 | Exported form, declarations | 0.07 | 0.21 | 5,789 |
 
-## Milestones
+## Milestones 1–6 (done)
 
-The build runs in six milestones, and each ends with green tests and a stop for your review.
+The first build ran in six milestones. Each ended with green tests and a stop for review. All six are done; `actiform` was first released as 0.1.0.
 
 | # | Milestone | Done when |
 | --- | --- | --- |
@@ -381,3 +382,16 @@ The build runs in six milestones, and each ends with green tests and a stop for 
 | 6 | README and release | README, Changesets, first npm release with provenance, and a deployed Storybook. |
 
 **Planned pins, to verify at setup:** XState 5.33.4, TypeScript 6.0.3, tsdown 0.23.7 (exact), Vitest 5.1.2, Storybook 10.6.9, React 19, Changesets 3.1.0, ESLint 10 with typescript-eslint 8.74. Node 22.18 or later, as tsdown requires.
+
+## Roadmap
+
+The next milestones sharpen what exists. No new feature scope before milestone 11. Each ends with green tests and a stop for review.
+
+| # | Milestone | Done when |
+| --- | --- | --- |
+| 7 | Release housekeeping | `actiform-mcp@0.1.0` on npm with provenance. Changesets bumps peer dependents only when out of range. The Storybook 11 upgrade decided either way. |
+| 8 | Measurement gaps | Benchmarks for `remove` in a large array, many `useNode` calls, and the keystroke time at 25,000 fields, with the cause found or recorded as unknown. Fixes only where the numbers justify them. |
+| 9 | Accessibility | Example forms tested with VoiceOver and one other screen reader. Axe checks also run in dark mode. README caveats updated to match. |
+| 10 | actiform-mcp with a real model | An eval run with a real model, with the model and client stated. A decision on the 2026-07-28 MCP spec, recorded as ADR 2. Desktop client elicitation re-checked. |
+| 11 | API review and 0.2.0 | Every public export listed and kept, renamed or removed. Breaking changes batched into 0.2.0 with a migration note. `getField` path autocomplete designed or dropped. |
+| 12 | 1.0 criteria | What 1.0 promises (API stability, supported React, XState and Zod ranges) and what blocks it, written down. |

@@ -5,7 +5,7 @@ An [MCP](https://modelcontextprotocol.io) server that lets an AI agent fill in o
 errors. It cannot submit: a person has to approve that, in a dialog the agent cannot answer.
 
 **Status:** version 0.x, so the API may change. It has not yet been tried with a real language
-model or confirmed in Claude Desktop, and in Claude Code no approval dialog appeared (see below). What this page says about
+model or confirmed in Claude Desktop, and the approval dialog did not appear inside the Claude desktop app (see below). What this page says about
 behaviour comes from the tests and the scripted eval in this repository, with their limits stated.
 
 ## Tools
@@ -85,13 +85,17 @@ Claude Desktop, in `claude_desktop_config.json`:
 }
 ```
 
-**Tried in Claude Code 2.1.335 (2026-12-07): no approval dialog appeared.** The client declared
-form and URL elicitation, the server sent a form request, and the request went unanswered until it
-timed out (60 s in a probe). Nothing was submitted and no receipt was written, so the gate held,
-but the person had no way to approve. So a client can declare support and still never show the
-question. I have not tried Claude Desktop, and I have not tried the terminal interface of Claude
-Code separately from the app that was used. Until a client shows the dialog, use one that does, or
-supply your own `Approver` that asks a person another way.
+**Tried by hand (2026-12-07), probe server, same machine:**
+
+- **Claude Code in the terminal (2.1.332): the question reached the person.** The client answered
+  `accept` with the box unticked, and the server treated that as "no": nothing was submitted.
+  I have not yet recorded a run where the box was ticked.
+- **Claude Code inside the Claude desktop app (2.1.335): no dialog appeared.** The client declared
+  form and URL elicitation, the server sent the form request, and it went unanswered until it
+  timed out (60 s in the probe). Nothing was submitted, but the person had no way to approve.
+
+So a client can declare elicitation and still never show the question. Use a client that shows it,
+or supply your own `Approver`. I have not tried Claude Desktop (the chat app).
 
 ### Your own form
 

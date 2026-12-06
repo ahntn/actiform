@@ -23,10 +23,11 @@ What was checked before deciding (read in full on the spec pages, 2026-12-06):
 - Claude Code documents form-mode elicitation as supported. One public bug report says a
   form request was auto-declined in an interactive session. I did not find a source for Claude
   Desktop either way, so I treat it as **unknown**.
-- Tried by hand on 2026-12-07: Claude Code showed no dialog for `confirm_submit` with the demo
-  form, and nothing was submitted. A probe showed Claude Code 2.1.335
-  declaring `elicitation: {form, url}` and then never answering the form request (it timed out).
-  A declared capability is therefore not proof that a person can be asked.
+- Tried by hand on 2026-12-07 with a probe server. Terminal Claude Code 2.1.332 asked the person
+  (the answer came back `accept` with the box unticked, so nothing was submitted). Claude Code
+  2.1.335 inside the Claude desktop app declared `elicitation: {form, url}` and then never answered
+  the form request, which timed out. A declared capability is therefore not proof that a person
+  can be asked. Claude Desktop (the chat app) is untried.
 - Neither spec says anything about clients answering form requests automatically. A client
   (or a hook the user wrote) can do so.
 

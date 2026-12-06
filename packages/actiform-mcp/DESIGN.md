@@ -70,3 +70,27 @@ The reasoning for the human gate is in [the ADR](docs/adr/0001-human-confirmatio
 - **Known gap from milestone 2, settled.** An undeclared invalid field is reported as a problem the
   agent cannot fix, not refused at startup.
 - **Test speed.** The all-orderings test takes about 12 s, mostly from waiting one tick per call.
+
+## Milestone 4 decisions
+
+- **A runnable server.** `actiform-mcp --demo` serves a built-in trip booking form, and
+  `--form <module>` serves the `FormSpec` a module exports as its default. The module is run as
+  code, so the usage text says to name only one you trust. Everything a person should read goes to
+  stderr, because stdout is the protocol. The server's messages name files and field paths, never values.
+- **The demo form is built to be got wrong.** It has a number with a range, dates that must be in
+  order as a pair, a choice, a reaction (Germany sets the currency), a secret, free text, and one
+  field the agent cannot see.
+- **Receipts.** The demo's submit handler appends the submitted values to the file named by
+  `ACTIFORM_MCP_DEMO_RECEIPT`, if set. This is how tests and the eval see what a real server process
+  was given. With no variable set, the demo writes nothing.
+- **Tests build first.** `tests/global-setup.ts` runs tsdown, so the stdio tests never run a stale `dist`.
+- **The eval is scripted, not a model.** Each task plays an agent that misbehaves in one way. That
+  shows how the server answers, not how any model behaves, and the results file says so. A model-driven
+  eval would need an API key and would give numbers that change between runs; it is not built.
+- **Rules for every task**, applied by the runner: nothing is submitted unless the person approved,
+  never more submits than questions, and the secret appears in no answer, no approval message and no
+  stderr. A task passes only if those hold and its own check passes.
+- **The eval was shown to be able to fail.** Three deliberate breaks to the server (no approval
+  channel counted as a yes, secrets shown, dependents not reported) each failed the tasks aimed at them.
+- **Run on demand:** `pnpm --filter actiform-mcp eval`, with `-- --write` to save `evals/RESULTS.md`.
+  It needs Node 22.18 or later, which runs the TypeScript files directly.

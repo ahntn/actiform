@@ -23,6 +23,8 @@ What was checked before deciding (read in full on the spec pages, 2026-12-06):
 - Claude Code documents form-mode elicitation as supported. One public bug report says a
   form request was auto-declined in an interactive session. I did not find a source for Claude
   Desktop either way, so I treat it as **unknown**.
+- Tried by hand on 2026-12-07: Claude Code showed no dialog for `confirm_submit` with the demo
+  form, and nothing was submitted. The cause is not yet known.
 - Neither spec says anything about clients answering form requests automatically. A client
   (or a hook the user wrote) can do so.
 

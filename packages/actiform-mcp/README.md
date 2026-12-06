@@ -4,9 +4,10 @@ An [MCP](https://modelcontextprotocol.io) server that lets an AI agent fill in o
 [actiform](https://github.com/ahntn/actiform) form. The agent can set fields and read validation
 errors. It cannot submit: a person has to approve that, in a dialog the agent cannot answer.
 
-**Status:** version 0.x, so the API may change. It has not yet been tried with a real language
-model or confirmed in Claude Desktop, and the approval dialog did not appear inside the Claude desktop app (see below). What this page says about
-behaviour comes from the tests and the scripted eval in this repository, with their limits stated.
+**Status:** version 0.x, so the API may change. It has not been tried with a real language model,
+and the approval dialog did not appear in one client I tried (see "Use it"). What this page says
+about behaviour comes from the tests and the scripted eval in this repository, with their limits
+stated.
 
 ## Tools
 

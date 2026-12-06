@@ -2,7 +2,6 @@
 
 [![CI](https://github.com/ahntn/actiform/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ahntn/actiform/actions/workflows/ci.yml)
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](https://github.com/ahntn/actiform/blob/main/LICENSE)
-[![Sponsor](https://img.shields.io/github/sponsors/ahntn)](https://github.com/sponsors/ahntn)
 
 A headless form engine built on [XState](https://stately.ai/docs), with React bindings. Every field
 is its own actor, so a component subscribes only to the field it shows.
@@ -137,16 +136,36 @@ export const SignUpForm = () => {
 From `pnpm bench:react` on an Apple M4 Pro laptop (48 GB, Node 24.22.2, React 19.3.1), in jsdom,
 so these are script costs with no layout or paint. Medians, in milliseconds:
 
-| Case | 1,000 fields | 5,000 fields |
-| --- | --- | --- |
-| Keystroke (one input renders) | 0.09 | 0.10 |
-| Create and mount | 30 | 136 |
-| Swap two rows | 1.1 | 24 |
-| Submit, valid (every input renders twice) | 56 | 286 |
+| Case | 1,000 fields | 5,000 fields | 25,000 fields |
+| --- | --- | --- | --- |
+| Keystroke (one input renders) | 0.10 | 0.10 | 0.36 |
+| Create and mount | 33 | 129 | 623 |
+| Swap two rows | 1.2 | 23 | 880 |
+| Submit, valid (every input renders twice) | 51 | 269 | 1,451 |
 
-A keystroke stays flat as the form grows. Mount, row operations and submit grow with size.
+One input renders per keystroke at every size. The keystroke time is the same from 1,000 to 5,000
+fields and about 3.6 times higher at 25,000, where the heap is 329 MB; the cause is not known.
+Mount, row operations and submit grow with size.
 
 Full results and conditions: [`bench/results/0.1.0.md`](packages/actiform/bench/results/0.1.0.md).
+
+## Compared with other form libraries
+
+This compares design, not speed. actiform has not been benchmarked against these libraries, so
+there are no speed claims. Check each project's own docs for current details.
+
+| | actiform | React Hook Form | TanStack Form |
+| --- | --- | --- | --- |
+| Frameworks | React 19 bindings; the core has none | React | React, Vue, Angular, Solid, Lit |
+| Model | One XState actor per field, outside React | Mostly uncontrolled inputs, registered by ref | A store with per-field subscriptions |
+| Subscribing | A hook per field; a component re-renders when its selection changes | `formState` reads and `useWatch`, or `subscribe` in recent versions | `form.Subscribe` and selectors |
+| Value after its input unmounts | Kept; fields are never torn down on unmount | Kept by default (`shouldUnregister` is `false`) | Not checked |
+| Maturity | 0.x, new, API may change | Widely used, stable | Widely used, newer than React Hook Form |
+
+Choose React Hook Form or TanStack Form if you need a mature library, a framework other than
+React, or a large community. Choose actiform only if a large or dynamic form, with state that
+outlives its inputs and machine-readable state, matters more than that. It also has no field
+visibility, multi-step flows or snapshot restore (see [Known limits](#known-limits)).
 
 ## Known limits
 
@@ -178,7 +197,7 @@ actiform is free and MIT-licensed. If it is useful to you, please consider
   </picture>
 </a>
 
-Your logo could be here. [Become a sponsor](https://github.com/sponsors/ahntn).
+[Become a sponsor](https://github.com/sponsors/ahntn)
 
 ## Licence
 

@@ -1,4 +1,4 @@
-// The React bindings on a nested form: array rows of five fields, 1,000 and 5,000 fields.
+// The React bindings on a nested form: array rows of five fields, 1,000, 5,000 and 25,000 fields.
 // Run with `pnpm bench:react`, which builds first. jsdom does no layout or paint, so
 // these are script costs, not what a browser user waits for.
 import { createRequire } from 'node:module';
@@ -16,7 +16,7 @@ const { flushSync } = await import('react-dom');
 const { array, createForm, field, object } = await import('../dist/index.mjs');
 const { useField, useRows } = await import('../dist/react.mjs');
 
-const ROW_COUNTS = [200, 1000];
+const ROW_COUNTS = [200, 1000, 5000];
 const CHAINS = [10, 100];
 const MOUNT_ROUNDS = 5;
 const REPEATS = 20;

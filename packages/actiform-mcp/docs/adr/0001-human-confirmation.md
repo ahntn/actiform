@@ -24,7 +24,9 @@ What was checked before deciding (read in full on the spec pages, 2026-12-06):
   form request was auto-declined in an interactive session. I did not find a source for Claude
   Desktop either way, so I treat it as **unknown**.
 - Tried by hand on 2026-12-07: Claude Code showed no dialog for `confirm_submit` with the demo
-  form, and nothing was submitted. The cause is not yet known.
+  form, and nothing was submitted. A probe showed Claude Code 2.1.335
+  declaring `elicitation: {form, url}` and then never answering the form request (it timed out).
+  A declared capability is therefore not proof that a person can be asked.
 - Neither spec says anything about clients answering form requests automatically. A client
   (or a hook the user wrote) can do so.
 

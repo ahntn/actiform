@@ -85,12 +85,13 @@ Claude Desktop, in `claude_desktop_config.json`:
 }
 ```
 
-**Tried in Claude Code (2026-12-07): no approval dialog appeared.** Nothing was submitted and no
-receipt was written, so the gate held, but a person cannot complete a submit through Claude Code
-with the default approver today. I have not found out why (the client may not offer form
-elicitation, or may decline it without showing it). I have not tried Claude Desktop. Until a client
-shows the dialog, use a client that does, or supply your own `Approver` that asks a person another
-way.
+**Tried in Claude Code 2.1.335 (2026-12-07): no approval dialog appeared.** The client declared
+form and URL elicitation, the server sent a form request, and the request went unanswered until it
+timed out (60 s in a probe). Nothing was submitted and no receipt was written, so the gate held,
+but the person had no way to approve. So a client can declare support and still never show the
+question. I have not tried Claude Desktop, and I have not tried the terminal interface of Claude
+Code separately from the app that was used. Until a client shows the dialog, use one that does, or
+supply your own `Approver` that asks a person another way.
 
 ### Your own form
 

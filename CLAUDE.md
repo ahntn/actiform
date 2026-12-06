@@ -24,14 +24,15 @@ One published package `actiform` with sub-exports, inside a pnpm workspace.
 | `actiform/zod` | Zod, optional peer |
 
 ```
-packages/actiform/   src/core, src/react, src/zod, tests, tsdown config
-apps/storybook/      stories, docs theme (Impeccable)
-docs/DESIGN.md       design spec
+packages/actiform/     src/core, src/react, src/zod, tests, tsdown config
+packages/actiform-mcp/ MCP server for an actiform form (stdio), evals
+apps/storybook/        stories, docs theme (Impeccable)
+docs/DESIGN.md         design spec
 ```
 
 - `src/core` has its own tsconfig without `dom` lib, plus a lint rule banning `react` imports there.
 - One version, one changelog (Changesets). publint and `@arethetypeswrong/cli` check every entry.
-- Future MCP server = separate workspace package, not a sub-export. Keep machine state serialisable.
+- The MCP server is `packages/actiform-mcp` (npm `actiform-mcp`): a separate workspace package, not a sub-export. It has its own README, ADR and design notes. Keep machine state serialisable.
 
 ## Pins (verify at setup, then pin exact)
 
@@ -52,7 +53,7 @@ XState 5.33.4 · TypeScript 6.0.3 · tsdown 0.23.7 (exact, pre-1.0) · Vitest 5.
 
 ## Out of scope
 
-Multi-step flows, MCP server, server-defined form loading, field visibility (rendering concern), visual builder, UI component library.
+Multi-step flows, an MCP server inside `actiform` itself, server-defined form loading, field visibility (rendering concern), visual builder, UI component library.
 
 ## Commands
 

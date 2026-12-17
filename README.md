@@ -14,6 +14,10 @@ The API may change while the version is 0.x.
 [Storybook](https://ahntn.github.io/actiform/) · [Package](packages/actiform/README.md) ·
 [Design](docs/DESIGN.md) · [MCP server](packages/actiform-mcp/README.md) · [Changelog](packages/actiform/CHANGELOG.md)
 
+[![Typing in one of 100 fields: the Note field's render counter climbs while its neighbour stays at 1.](docs/large-form-demo.gif)](https://ahntn.github.io/actiform/?path=/story/forms-large-form--hundred-fields)
+
+Typing in one of 100 fields, in the [large-form story](https://ahntn.github.io/actiform/?path=/story/forms-large-form--hundred-fields). Only that field re-renders. The counters are measured live in the browser. They are not benchmark results. [Try it](https://ahntn.github.io/actiform/?path=/story/forms-large-form--hundred-fields).
+
 ```bash
 npm install actiform
 ```

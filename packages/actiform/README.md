@@ -16,6 +16,10 @@ The API may change while the version is 0.x.
 [Changelog](https://github.com/ahntn/actiform/blob/main/packages/actiform/CHANGELOG.md) ·
 [Contributing](https://github.com/ahntn/actiform/blob/main/CONTRIBUTING.md)
 
+[![Typing in one of 100 fields: the Note field's render counter climbs while its neighbour stays at 1.](https://raw.githubusercontent.com/ahntn/actiform/main/docs/large-form-demo.gif)](https://ahntn.github.io/actiform/?path=/story/forms-large-form--hundred-fields)
+
+Typing in one of 100 fields, in the [large-form story](https://ahntn.github.io/actiform/?path=/story/forms-large-form--hundred-fields). Only that field re-renders. The counters are measured live in the browser. They are not benchmark results. [Try it](https://ahntn.github.io/actiform/?path=/story/forms-large-form--hundred-fields).
+
 ## Install
 
 ```bash

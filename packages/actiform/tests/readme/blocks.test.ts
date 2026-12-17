@@ -3,11 +3,12 @@ import { describe, expect, it } from 'vitest';
 import rootReadme from '../../../../README.md?raw';
 import packageReadme from '../../README.md?raw';
 import coreExample from './core.ts?raw';
+import quickstartExample from './quickstart.tsx?raw';
 import reactExample from './react.tsx?raw';
 import zodExample from './zod.ts?raw';
 
 // The example files are type-checked and run. This keeps the READMEs identical to them.
-const examples = [coreExample, reactExample, zodExample];
+const examples = [coreExample, quickstartExample, reactExample, zodExample];
 const codeBlocks = (markdown: string) =>
   Array.from(markdown.matchAll(/^```tsx?\n(.*?)^```$/gms), (match) => match[1]);
 

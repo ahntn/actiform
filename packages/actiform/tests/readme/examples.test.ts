@@ -10,9 +10,11 @@ describe('README examples', () => {
   });
 
   it('the other examples load', async () => {
+    const { NameForm } = await import('./quickstart');
     const { SignUpForm } = await import('./react');
     const { login } = await import('./zod');
 
+    expect(NameForm).toBeTypeOf('function');
     expect(SignUpForm).toBeTypeOf('function');
     expect(login.kind).toBe('object');
   });

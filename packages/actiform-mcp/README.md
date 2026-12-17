@@ -53,25 +53,24 @@ plainly:
 
 ## Use it
 
-Needs Node 22.18 or later. The package is not on npm yet, so build it from a clone of this repo:
+Needs Node 22.18 or later. Try the built-in demo form (a trip booking):
+
+```bash
+npx -y actiform-mcp --demo
+```
+
+To run from a clone of this repo instead:
 
 ```bash
 pnpm install
 pnpm --filter actiform-mcp build
-```
-
-Try the built-in demo form (a trip booking):
-
-```bash
 node packages/actiform-mcp/dist/cli.mjs --demo
 ```
-
-Once published, `npx -y actiform-mcp --demo` will do the same.
 
 Claude Code:
 
 ```bash
-claude mcp add actiform-demo -- node /absolute/path/to/packages/actiform-mcp/dist/cli.mjs --demo
+claude mcp add actiform-demo -- npx -y actiform-mcp --demo
 ```
 
 Claude Desktop, in `claude_desktop_config.json`:
@@ -80,8 +79,8 @@ Claude Desktop, in `claude_desktop_config.json`:
 {
   "mcpServers": {
     "actiform-demo": {
-      "command": "node",
-      "args": ["/absolute/path/to/packages/actiform-mcp/dist/cli.mjs", "--demo"]
+      "command": "npx",
+      "args": ["-y", "actiform-mcp", "--demo"]
     }
   }
 }

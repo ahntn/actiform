@@ -11,8 +11,9 @@ which is published under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0
 
 ## Reporting
 
-To report behaviour that breaks this code, message the maintainer, [@ahntn](https://github.com/ahntn),
-privately on GitHub. Do not post it in a public issue. Reports are read in confidence.
+To report behaviour that breaks this code, use the **Report a vulnerability** button on the
+repository's Security tab. It is a private channel that only the maintainer can read. Start the
+report with "Conduct report". Do not post it in a public issue.
 
 ## Enforcement
 

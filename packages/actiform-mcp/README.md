@@ -1,5 +1,11 @@
 # actiform-mcp
 
+[![npm version](https://img.shields.io/npm/v/actiform-mcp)](https://www.npmjs.com/package/actiform-mcp)
+[![npm downloads](https://img.shields.io/npm/dw/actiform-mcp)](https://www.npmjs.com/package/actiform-mcp)
+[![types](https://img.shields.io/npm/types/actiform-mcp)](https://www.npmjs.com/package/actiform-mcp)
+[![CI](https://img.shields.io/github/actions/workflow/status/ahntn/actiform/ci.yml?branch=main&label=CI)](https://github.com/ahntn/actiform/actions/workflows/ci.yml)
+[![licence](https://img.shields.io/npm/l/actiform-mcp)](https://github.com/ahntn/actiform/blob/main/LICENSE)
+
 An [MCP](https://modelcontextprotocol.io) server that lets an AI agent fill in one
 [actiform](https://github.com/ahntn/actiform) form. The agent can set fields and read validation
 errors. It cannot submit: a person has to approve that, in a dialog the agent cannot answer.

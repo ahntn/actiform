@@ -1,6 +1,6 @@
 # Contributing
 
-Issues are welcome. Please open one before a pull request, so that no work is wasted.
+Issues are welcome. Please open one before a pull request, so that no work is wasted. Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## Setup
 

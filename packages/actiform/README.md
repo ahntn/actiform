@@ -1,7 +1,10 @@
 # actiform
 
-[![CI](https://github.com/ahntn/actiform/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ahntn/actiform/actions/workflows/ci.yml)
-[![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](https://github.com/ahntn/actiform/blob/main/LICENSE)
+[![npm version](https://img.shields.io/npm/v/actiform)](https://www.npmjs.com/package/actiform)
+[![npm downloads](https://img.shields.io/npm/dw/actiform)](https://www.npmjs.com/package/actiform)
+[![types](https://img.shields.io/npm/types/actiform)](https://www.npmjs.com/package/actiform)
+[![CI](https://img.shields.io/github/actions/workflow/status/ahntn/actiform/ci.yml?branch=main&label=CI)](https://github.com/ahntn/actiform/actions/workflows/ci.yml)
+[![licence](https://img.shields.io/npm/l/actiform)](https://github.com/ahntn/actiform/blob/main/LICENSE)
 [![Sponsor](https://img.shields.io/github/sponsors/ahntn)](https://github.com/sponsors/ahntn)
 
 A headless form engine built on XState, with one actor per field.

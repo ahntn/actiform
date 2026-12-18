@@ -1,7 +1,10 @@
 # actiform
 
-[![CI](https://github.com/ahntn/actiform/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ahntn/actiform/actions/workflows/ci.yml)
-[![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](https://github.com/ahntn/actiform/blob/main/LICENSE)
+[![npm version](https://img.shields.io/npm/v/actiform)](https://www.npmjs.com/package/actiform)
+[![npm downloads](https://img.shields.io/npm/dw/actiform)](https://www.npmjs.com/package/actiform)
+[![types](https://img.shields.io/npm/types/actiform)](https://www.npmjs.com/package/actiform)
+[![CI](https://img.shields.io/github/actions/workflow/status/ahntn/actiform/ci.yml?branch=main&label=CI)](https://github.com/ahntn/actiform/actions/workflows/ci.yml)
+[![licence](https://img.shields.io/npm/l/actiform)](https://github.com/ahntn/actiform/blob/main/LICENSE)
 
 A headless form engine built on [XState](https://stately.ai/docs), with React bindings. Every field
 is its own actor, so a component subscribes only to the field it shows.
@@ -214,7 +217,7 @@ visibility, multi-step flows or snapshot restore (see [Known limits](#known-limi
 
 ## Development
 
-See [CONTRIBUTING.md](CONTRIBUTING.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md) and the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## Support
 

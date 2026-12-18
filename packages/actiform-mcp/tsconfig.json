@@ -5,6 +5,7 @@
     "lib": ["es2022"],
     "types": ["node"],
     "skipLibCheck": true,
+    "resolveJsonModule": true,
     // evals/ is run by Node itself, which strips types: only erasable syntax, and .ts imports.
     "allowImportingTsExtensions": true,
     "erasableSyntaxOnly": true

@@ -1,5 +1,7 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 
+import packageJson from '../package.json' with { type: 'json' };
+
 import {
   confirmSubmitInput,
   confirmSubmitOutput,
@@ -17,8 +19,8 @@ import { ToolInputError } from './input';
 import { confirmSubmit, requestSubmit } from './submit';
 import { describeForm, getState, setField, validate } from './tools';
 
-// Kept equal to package.json by a test, so the code never has to read files at runtime.
-export const VERSION = '0.1.0';
+// Releases bump only package.json. The build inlines this, so no file is read at runtime.
+export const VERSION = packageJson.version;
 
 const INSTRUCTIONS =
   'You are filling in one form on behalf of a person. Call describe_form first, fill it ' +

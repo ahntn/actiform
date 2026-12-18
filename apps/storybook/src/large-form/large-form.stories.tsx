@@ -27,6 +27,8 @@ export const HundredFields: Story = {
     await expect(counts().filter((count) => count !== '1')).toHaveLength(1);
     await userEvent.click(within(canvasElement).getByRole('button', { name: /^Count fields/ }));
     await waitFor(() => expect(canvas.getByRole('status')).toHaveTextContent('1 of 100 fields'));
+    // Asking for the count must not render the fields, or their counters contradict it.
+    await expect(counts().filter((count) => count !== '1')).toHaveLength(1);
   }),
 };
 

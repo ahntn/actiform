@@ -1,5 +1,11 @@
 # actiform-mcp
 
+## 0.1.1
+
+### Patch Changes
+
+- ce8801f: Update the README now that the package is on npm: run it with npx. No code changes.
+
 ## 0.1.0
 
 ### Minor Changes
